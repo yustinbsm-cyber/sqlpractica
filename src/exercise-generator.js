@@ -2,6 +2,11 @@
 // Cada ejercicio verifica su propia solución contra la base de datos activa para garantizar 100% de resolubilidad.
 
 import { quoteIdent, sqlLiteral } from './schema-analyzer.js';
+import { isEn, localeCode } from './i18n.js';
+
+function tr(es, en) {
+  return isEn() ? en : es;
+}
 
 function createRng(seed = 1) {
   let s = (seed >>> 0) || 1;
@@ -116,20 +121,33 @@ export function generateCurriculum(db, schema, seed = 1) {
 // LECCIÓN 0: Introducción y exploración de esquema
 // ---------------------------------------------------------------------------
 function buildLesson0(schema) {
+  const en = isEn();
+  const displayName = schema.displayName || schema.dbName;
+  const rowsFmt = schema.totalRows.toLocaleString(localeCode());
+  const relCount = schema.relationships.length;
   return {
     id: 'lesson-0',
     number: '0',
-    shortTitle: 'Introducción y tu Esquema',
-    title: 'Introducción: Explora tu Base de Datos',
+    shortTitle: tr('Introducción y tu Esquema', 'Introduction & Schema'),
+    title: tr('Introducción: Explora tu Base de Datos', 'Introduction: Explore Your Database'),
     category: 'core',
     isOverview: true,
     mode: 'overview',
     focusTables: schema.tables.map((t) => t.name),
-    theoryHtml: `
-      <p>Bienvenido a <strong>SQLPractica</strong>. Hemos analizado automáticamente tu base de datos <strong>${escHtml(schema.dbName)}</strong> y adaptado todas las lecciones y ejercicios a tus tablas, columnas y datos reales.</p>
+    theoryHtml: en
+      ? `
+      <p>Welcome to <strong>SQLPractica</strong>. We automatically analyzed your database <strong>${escHtml(displayName)}</strong> and tailored all lessons and exercises to your actual tables, columns, and rows.</p>
+      <p>A relational database organizes information into <strong>tables</strong> (entities), where each <strong>row</strong> represents an individual record and each <strong>column</strong> represents an attribute.</p>
+      <div class="callout-info">
+        <strong>Your active database:</strong> contains <strong>${schema.totalTables}</strong> table${schema.totalTables === 1 ? '' : 's'}, <strong>${rowsFmt}</strong> total row${schema.totalRows === 1 ? '' : 's'}, and <strong>${relCount}</strong> detected relationship${relCount === 1 ? '' : 's'} between tables.
+      </div>
+      <p>Review the table map below to get familiar with the columns before starting <strong>Lesson 1</strong>. All queries run in memory inside your browser — your original file is never modified.</p>
+    `
+      : `
+      <p>Bienvenido a <strong>SQLPractica</strong>. Hemos analizado automáticamente tu base de datos <strong>${escHtml(displayName)}</strong> y adaptado todas las lecciones y ejercicios a tus tablas, columnas y datos reales.</p>
       <p>Una base de datos relacional organiza la información en <strong>tablas</strong> (entidades), donde cada <strong>fila</strong> representa un registro individual y cada <strong>columna</strong> un atributo.</p>
       <div class="callout-info">
-        <strong>Tu base de datos actual:</strong> contiene <strong>${schema.totalTables}</strong> tabla${schema.totalTables === 1 ? '' : 's'}, <strong>${schema.totalRows.toLocaleString('es-ES')}</strong> filas en total y <strong>${schema.relationships.length}</strong> relación${schema.relationships.length === 1 ? '' : 'es'} detectada${schema.relationships.length === 1 ? '' : 's'} entre tablas.
+        <strong>Tu base de datos actual:</strong> contiene <strong>${schema.totalTables}</strong> tabla${schema.totalTables === 1 ? '' : 's'}, <strong>${rowsFmt}</strong> fila${schema.totalRows === 1 ? '' : 's'} en total y <strong>${relCount}</strong> ${relCount === 1 ? 'relación detectada' : 'relaciones detectadas'} entre tablas.
       </div>
       <p>Revisa el mapa de tablas a continuación para familiarizarte con las columnas antes de empezar la <strong>Lección 1</strong>. Todas tus consultas se ejecutan en memoria en tu navegador: nunca se modifica tu archivo original.</p>
     `,
@@ -152,8 +170,14 @@ function buildLesson1(db, table, rng) {
 
   tasks.push({
     id: 'l1-t1',
-    text: `Muestra únicamente la columna ${codeTag(c1.name)} de cada fila en ${codeTag(table.name)}.`,
-    hint: `Reemplaza <code>*</code> por <code>${escHtml(c1.name)}</code> en tu consulta <code>SELECT</code>.`,
+    text: tr(
+      `Muestra únicamente la columna ${codeTag(c1.name)} de cada fila en ${codeTag(table.name)}.`,
+      `Show only the ${codeTag(c1.name)} column for each row in ${codeTag(table.name)}.`
+    ),
+    hint: tr(
+      `Reemplaza <code>*</code> por <code>${escHtml(c1.name)}</code> en tu consulta <code>SELECT</code>.`,
+      `Replace <code>*</code> with <code>${escHtml(c1.name)}</code> in your <code>SELECT</code> query.`
+    ),
     solution: `SELECT ${quoteIdent(c1.name)}\nFROM ${qt};`,
     checkType: 'exact_cols_and_rows',
     expectedCols: [c1.name],
@@ -162,8 +186,14 @@ function buildLesson1(db, table, rng) {
   if (c2 && c2.name !== c1.name) {
     tasks.push({
       id: 'l1-t2',
-      text: `Obtén únicamente la columna ${codeTag(c2.name)} de la tabla ${codeTag(table.name)}.`,
-      hint: `Usa <code>SELECT ${escHtml(c2.name)} FROM ${escHtml(table.name)};</code>.`,
+      text: tr(
+        `Obtén únicamente la columna ${codeTag(c2.name)} de la tabla ${codeTag(table.name)}.`,
+        `Retrieve only the ${codeTag(c2.name)} column from the ${codeTag(table.name)} table.`
+      ),
+      hint: tr(
+        `Usa <code>SELECT ${escHtml(c2.name)} FROM ${escHtml(table.name)};</code>.`,
+        `Use <code>SELECT ${escHtml(c2.name)} FROM ${escHtml(table.name)};</code>.`
+      ),
       solution: `SELECT ${quoteIdent(c2.name)}\nFROM ${qt};`,
       checkType: 'exact_cols_and_rows',
       expectedCols: [c2.name],
@@ -171,8 +201,14 @@ function buildLesson1(db, table, rng) {
 
     tasks.push({
       id: 'l1-t3',
-      text: `Obtén las columnas ${codeTag(c1.name)} y ${codeTag(c2.name)} juntas.`,
-      hint: `Separa los nombres de columnas con una coma: <code>SELECT col1, col2 FROM ...</code>.`,
+      text: tr(
+        `Obtén las columnas ${codeTag(c1.name)} y ${codeTag(c2.name)} juntas.`,
+        `Retrieve both ${codeTag(c1.name)} and ${codeTag(c2.name)} columns together.`
+      ),
+      hint: tr(
+        `Separa los nombres de columnas con una coma: <code>SELECT col1, col2 FROM ...</code>.`,
+        `Separate column names with a comma: <code>SELECT col1, col2 FROM ...</code>.`
+      ),
       solution: `SELECT ${quoteIdent(c1.name)}, ${quoteIdent(c2.name)}\nFROM ${qt};`,
       checkType: 'exact_cols_and_rows',
       expectedCols: [c1.name, c2.name],
@@ -182,8 +218,14 @@ function buildLesson1(db, table, rng) {
   if (c3 && c3.name !== c1.name && c3.name !== c2.name) {
     tasks.push({
       id: 'l1-t4',
-      text: `Selecciona las columnas ${codeTag(c1.name)} y ${codeTag(c3.name)} de ${codeTag(table.name)}.`,
-      hint: `Especifica ambas columnas separadas por coma después de <code>SELECT</code>.`,
+      text: tr(
+        `Selecciona las columnas ${codeTag(c1.name)} y ${codeTag(c3.name)} de ${codeTag(table.name)}.`,
+        `Select the ${codeTag(c1.name)} and ${codeTag(c3.name)} columns from ${codeTag(table.name)}.`
+      ),
+      hint: tr(
+        `Especifica ambas columnas separadas por coma después de <code>SELECT</code>.`,
+        `List both columns separated by a comma after <code>SELECT</code>.`
+      ),
       solution: `SELECT ${quoteIdent(c1.name)}, ${quoteIdent(c3.name)}\nFROM ${qt};`,
       checkType: 'exact_cols_and_rows',
       expectedCols: [c1.name, c3.name],
@@ -192,8 +234,14 @@ function buildLesson1(db, table, rng) {
 
   tasks.push({
     id: 'l1-t5',
-    text: `Obtén <strong>todas</strong> las columnas de la tabla ${codeTag(table.name)}.`,
-    hint: `El asterisco <code>*</code> selecciona todas las columnas disponibles.`,
+    text: tr(
+      `Obtén <strong>todas</strong> las columnas de la tabla ${codeTag(table.name)}.`,
+      `Retrieve <strong>all</strong> columns from the ${codeTag(table.name)} table.`
+    ),
+    hint: tr(
+      `El asterisco <code>*</code> selecciona todas las columnas disponibles.`,
+      `The asterisk <code>*</code> selects every available column.`
+    ),
     solution: `SELECT *\nFROM ${qt};`,
     checkType: 'result_unordered',
   });
@@ -203,13 +251,28 @@ function buildLesson1(db, table, rng) {
   return {
     id: 'lesson-1',
     number: '1',
-    shortTitle: 'Consultas SELECT 101',
-    title: 'Lección 1: Consultas SELECT básicas',
+    shortTitle: tr('Consultas SELECT 101', 'SELECT Queries 101'),
+    title: tr('Lección 1: Consultas SELECT básicas', 'Lesson 1: Basic SELECT Queries'),
     category: 'core',
     mode: 'select',
     focusTables: [table.name],
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>To retrieve data from a table, use the <code>SELECT</code> statement. A query specifies which columns you want to see and which table (<code>FROM</code>) they come from.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Select specific columns</div>
+        <pre><code>SELECT ${escHtml(c1.name)}, ${escHtml(c2.name)}
+FROM ${escHtml(table.name)};</code></pre>
+      </div>
+      <p>If you want to inspect every column in a table without typing each name, use the wildcard asterisk (<code>*</code>):</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Select all columns</div>
+        <pre><code>SELECT *
+FROM ${escHtml(table.name)};</code></pre>
+      </div>
+    `
+      : `
       <p>Para recuperar datos de una tabla utilizamos la sentencia <code>SELECT</code>. Una consulta indica qué columnas queremos ver y de qué tabla (<code>FROM</code>) provienen.</p>
       <div class="syntax-box">
         <div class="syntax-label">Seleccionar columnas específicas</div>
@@ -241,8 +304,14 @@ function buildLesson2(db, table, rng) {
     const sampleId = idCol.samples[Math.min(1, idCol.samples.length - 1)];
     const t = verifySelectTask(db, {
       id: 'l2-t1',
-      text: `Encuentra el registro de ${codeTag(table.name)} donde ${codeTag(idCol.name)} sea igual a ${codeTag(sampleId)}.`,
-      hint: `Usa <code>WHERE ${escHtml(idCol.name)} = ${sqlLiteral(sampleId)}</code>.`,
+      text: tr(
+        `Encuentra el registro de ${codeTag(table.name)} donde ${codeTag(idCol.name)} sea igual a ${codeTag(sampleId)}.`,
+        `Find the row in ${codeTag(table.name)} where ${codeTag(idCol.name)} equals ${codeTag(sampleId)}.`
+      ),
+      hint: tr(
+        `Usa <code>WHERE ${escHtml(idCol.name)} = ${sqlLiteral(sampleId)}</code>.`,
+        `Use <code>WHERE ${escHtml(idCol.name)} = ${sqlLiteral(sampleId)}</code>.`
+      ),
       solution: `SELECT *\nFROM ${qt}\nWHERE ${quoteIdent(idCol.name)} = ${sqlLiteral(sampleId)};`,
       checkType: 'result_unordered',
     });
@@ -258,8 +327,14 @@ function buildLesson2(db, table, rng) {
     if (low < high) {
       const tBetween = verifySelectTask(db, {
         id: 'l2-t2',
-        text: `Encuentra las filas de ${codeTag(table.name)} donde ${codeTag(numCol.name)} esté entre ${codeTag(formatNum(low))} y ${codeTag(formatNum(high))} (inclusive).`,
-        hint: `Usa el operador <code>BETWEEN ${formatNum(low)} AND ${formatNum(high)}</code>.`,
+        text: tr(
+          `Encuentra las filas de ${codeTag(table.name)} donde ${codeTag(numCol.name)} esté entre ${codeTag(formatNum(low))} y ${codeTag(formatNum(high))} (inclusive).`,
+          `Find the rows in ${codeTag(table.name)} where ${codeTag(numCol.name)} is between ${codeTag(formatNum(low))} and ${codeTag(formatNum(high))} (inclusive).`
+        ),
+        hint: tr(
+          `Usa el operador <code>BETWEEN ${formatNum(low)} AND ${formatNum(high)}</code>.`,
+          `Use the <code>BETWEEN ${formatNum(low)} AND ${formatNum(high)}</code> operator.`
+        ),
         solution: `SELECT *\nFROM ${qt}\nWHERE ${qc} BETWEEN ${formatNum(low)} AND ${formatNum(high)};`,
         checkType: 'result_unordered',
       }, 1, Math.max(1, table.rowCount - 1));
@@ -267,8 +342,14 @@ function buildLesson2(db, table, rng) {
 
       const tNotBetween = verifySelectTask(db, {
         id: 'l2-t3',
-        text: `Encuentra las filas donde ${codeTag(numCol.name)} <strong>no</strong> esté entre ${codeTag(formatNum(low))} y ${codeTag(formatNum(high))}.`,
-        hint: `Agrega <code>NOT</code> antes de <code>BETWEEN</code>.`,
+        text: tr(
+          `Encuentra las filas donde ${codeTag(numCol.name)} <strong>no</strong> esté entre ${codeTag(formatNum(low))} y ${codeTag(formatNum(high))}.`,
+          `Find the rows where ${codeTag(numCol.name)} is <strong>not</strong> between ${codeTag(formatNum(low))} and ${codeTag(formatNum(high))}.`
+        ),
+        hint: tr(
+          `Agrega <code>NOT</code> antes de <code>BETWEEN</code>.`,
+          `Add <code>NOT</code> before <code>BETWEEN</code>.`
+        ),
         solution: `SELECT *\nFROM ${qt}\nWHERE ${qc} NOT BETWEEN ${formatNum(low)} AND ${formatNum(high)};`,
         checkType: 'result_unordered',
       }, 1);
@@ -278,8 +359,14 @@ function buildLesson2(db, table, rng) {
     if (median !== null && median < max) {
       const tGt = verifySelectTask(db, {
         id: 'l2-t4',
-        text: `Muestra ${codeTag(labelCol.name)} y ${codeTag(numCol.name)} de los registros donde ${codeTag(numCol.name)} sea mayor que ${codeTag(formatNum(median))}.`,
-        hint: `Usa <code>WHERE ${escHtml(numCol.name)} > ${formatNum(median)}</code>.`,
+        text: tr(
+          `Muestra ${codeTag(labelCol.name)} y ${codeTag(numCol.name)} de los registros donde ${codeTag(numCol.name)} sea mayor que ${codeTag(formatNum(median))}.`,
+          `Show ${codeTag(labelCol.name)} and ${codeTag(numCol.name)} for records where ${codeTag(numCol.name)} is greater than ${codeTag(formatNum(median))}.`
+        ),
+        hint: tr(
+          `Usa <code>WHERE ${escHtml(numCol.name)} > ${formatNum(median)}</code>.`,
+          `Use <code>WHERE ${escHtml(numCol.name)} > ${formatNum(median)}</code>.`
+        ),
         solution: `SELECT ${quoteIdent(labelCol.name)}, ${qc}\nFROM ${qt}\nWHERE ${qc} > ${formatNum(median)};`,
         checkType: 'result_unordered',
       }, 1);
@@ -289,8 +376,14 @@ function buildLesson2(db, table, rng) {
     if (median !== null && median > min) {
       const tLe = verifySelectTask(db, {
         id: 'l2-t5',
-        text: `Lista todos los registros de ${codeTag(table.name)} cuyo ${codeTag(numCol.name)} sea menor o igual a ${codeTag(formatNum(median))}.`,
-        hint: `Usa el operador <code>&lt;=</code> en la cláusula <code>WHERE</code>.`,
+        text: tr(
+          `Lista todos los registros de ${codeTag(table.name)} cuyo ${codeTag(numCol.name)} sea menor o igual a ${codeTag(formatNum(median))}.`,
+          `List all rows in ${codeTag(table.name)} where ${codeTag(numCol.name)} is less than or equal to ${codeTag(formatNum(median))}.`
+        ),
+        hint: tr(
+          `Usa el operador <code>&lt;=</code> en la cláusula <code>WHERE</code>.`,
+          `Use the <code>&lt;=</code> operator in your <code>WHERE</code> clause.`
+        ),
         solution: `SELECT *\nFROM ${qt}\nWHERE ${qc} <= ${formatNum(median)};`,
         checkType: 'result_unordered',
       }, 1);
@@ -303,27 +396,41 @@ function buildLesson2(db, table, rng) {
     const vals = idCol.samples.slice(0, 2);
     const tIn = verifySelectTask(db, {
       id: 'l2-fb',
-      text: `Filtra los registros de ${codeTag(table.name)} donde ${codeTag(idCol.name)} esté en la lista (${vals.map(codeTag).join(', ')}).`,
-      hint: `Usa el operador <code>IN (...)</code>.`,
+      text: tr(
+        `Filtra los registros de ${codeTag(table.name)} donde ${codeTag(idCol.name)} esté en la lista (${vals.map(codeTag).join(', ')}).`,
+        `Filter rows in ${codeTag(table.name)} where ${codeTag(idCol.name)} is in the list (${vals.map(codeTag).join(', ')}).`
+      ),
+      hint: tr(`Usa el operador <code>IN (...)</code>.`, `Use the <code>IN (...)</code> operator.`),
       solution: `SELECT *\nFROM ${qt}\nWHERE ${quoteIdent(idCol.name)} IN (${vals.map(sqlLiteral).join(', ')});`,
       checkType: 'result_unordered',
     });
     if (tIn) tasks.push(tIn);
   }
 
-  const exCol = numCol ? numCol.name : 'valor';
+  const exCol = numCol ? numCol.name : tr('valor', 'value');
   const exVal = numCol?.numericStats ? formatNum(numCol.numericStats.median ?? numCol.numericStats.min) : '100';
 
   return {
     id: 'lesson-2',
     number: '2',
-    shortTitle: 'Filtros WHERE (Números)',
-    title: 'Lección 2: Consultas con restricciones WHERE (Pt. 1)',
+    shortTitle: tr('Filtros WHERE (Números)', 'WHERE Filters (Numbers)'),
+    title: tr('Lección 2: Consultas con restricciones WHERE (Pt. 1)', 'Lesson 2: Queries with Constraints (Pt. 1)'),
     category: 'core',
     mode: 'select',
     focusTables: [table.name],
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>The <code>WHERE</code> clause lets you filter rows that match one or more conditions before returning results. You can combine multiple conditions with <code>AND</code> and <code>OR</code>.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Numeric filtering with WHERE</div>
+        <pre><code>SELECT *
+FROM ${escHtml(table.name)}
+WHERE ${escHtml(exCol)} &gt;= ${exVal};</code></pre>
+      </div>
+      <p>Essential numeric operators: <code>=</code>, <code>!=</code> (or <code>&lt;&gt;</code>), <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>, <code>BETWEEN a AND b</code>, <code>NOT BETWEEN</code>, and <code>IN (v1, v2, ...)</code>.</p>
+    `
+      : `
       <p>La cláusula <code>WHERE</code> permite filtrar filas que cumplan una o varias condiciones antes de devolverlas. Puedes combinar múltiples condiciones con <code>AND</code> y <code>OR</code>.</p>
       <div class="syntax-box">
         <div class="syntax-label">Filtrado numérico con WHERE</div>
@@ -352,8 +459,14 @@ function buildLesson3(db, table, rng) {
 
     const tEq = verifySelectTask(db, {
       id: 'l3-t1',
-      text: `Encuentra todos los registros de ${codeTag(table.name)} donde ${codeTag(textCol.name)} sea exactamente ${codeTag(targetVal)}.`,
-      hint: `Los textos en SQL van entre comillas simples: <code>WHERE ${escHtml(textCol.name)} = ${sqlLiteral(targetVal)}</code>.`,
+      text: tr(
+        `Encuentra todos los registros de ${codeTag(table.name)} donde ${codeTag(textCol.name)} sea exactamente ${codeTag(targetVal)}.`,
+        `Find all rows in ${codeTag(table.name)} where ${codeTag(textCol.name)} is exactly ${codeTag(targetVal)}.`
+      ),
+      hint: tr(
+        `Los textos en SQL van entre comillas simples: <code>WHERE ${escHtml(textCol.name)} = ${sqlLiteral(targetVal)}</code>.`,
+        `Text strings in SQL go inside single quotes: <code>WHERE ${escHtml(textCol.name)} = ${sqlLiteral(targetVal)}</code>.`
+      ),
       solution: `SELECT *\nFROM ${qt}\nWHERE ${qc} = ${sqlLiteral(targetVal)};`,
       checkType: 'result_unordered',
     });
@@ -362,8 +475,11 @@ function buildLesson3(db, table, rng) {
     if (textCol.distinctCount >= 2) {
       const tNeq = verifySelectTask(db, {
         id: 'l3-t2',
-        text: `Encuentra los registros donde ${codeTag(textCol.name)} sea <strong>distinto</strong> de ${codeTag(targetVal)}.`,
-        hint: `Usa el operador <code>!=</code> o <code>&lt;&gt;</code>.`,
+        text: tr(
+          `Encuentra los registros donde ${codeTag(textCol.name)} sea <strong>distinto</strong> de ${codeTag(targetVal)}.`,
+          `Find all rows where ${codeTag(textCol.name)} is <strong>not equal</strong> to ${codeTag(targetVal)}.`
+        ),
+        hint: tr(`Usa el operador <code>!=</code> o <code>&lt;&gt;</code>.`, `Use the <code>!=</code> or <code>&lt;&gt;</code> operator.`),
         solution: `SELECT *\nFROM ${qt}\nWHERE ${qc} != ${sqlLiteral(targetVal)};`,
         checkType: 'result_unordered',
       });
@@ -375,8 +491,14 @@ function buildLesson3(db, table, rng) {
       const v2 = textCol.topValues[1].value;
       const tIn = verifySelectTask(db, {
         id: 'l3-t3',
-        text: `Encuentra los registros donde ${codeTag(textCol.name)} sea ${codeTag(v1)} o ${codeTag(v2)} usando ${codeTag('IN')}.`,
-        hint: `Usa <code>WHERE ${escHtml(textCol.name)} IN (${sqlLiteral(v1)}, ${sqlLiteral(v2)})</code>.`,
+        text: tr(
+          `Encuentra los registros donde ${codeTag(textCol.name)} sea ${codeTag(v1)} o ${codeTag(v2)} usando ${codeTag('IN')}.`,
+          `Find rows where ${codeTag(textCol.name)} is ${codeTag(v1)} or ${codeTag(v2)} using ${codeTag('IN')}.`
+        ),
+        hint: tr(
+          `Usa <code>WHERE ${escHtml(textCol.name)} IN (${sqlLiteral(v1)}, ${sqlLiteral(v2)})</code>.`,
+          `Use <code>WHERE ${escHtml(textCol.name)} IN (${sqlLiteral(v1)}, ${sqlLiteral(v2)})</code>.`
+        ),
         solution: `SELECT *\nFROM ${qt}\nWHERE ${qc} IN (${sqlLiteral(v1)}, ${sqlLiteral(v2)});`,
         checkType: 'result_unordered',
       });
@@ -390,8 +512,14 @@ function buildLesson3(db, table, rng) {
     if (pref) {
       const tLikeStart = verifySelectTask(db, {
         id: 'l3-t4',
-        text: `Busca todas las filas de ${codeTag(table.name)} cuyo ${codeTag(searchCol.name)} comience con ${codeTag(pref.prefix)}.`,
-        hint: `Usa <code>LIKE '${escHtml(pref.prefix)}%'</code>. El símbolo <code>%</code> representa cualquier secuencia de caracteres.`,
+        text: tr(
+          `Busca todas las filas de ${codeTag(table.name)} cuyo ${codeTag(searchCol.name)} comience con ${codeTag(pref.prefix)}.`,
+          `Find all rows in ${codeTag(table.name)} where ${codeTag(searchCol.name)} starts with ${codeTag(pref.prefix)}.`
+        ),
+        hint: tr(
+          `Usa <code>LIKE '${escHtml(pref.prefix)}%'</code>. El símbolo <code>%</code> representa cualquier secuencia de caracteres.`,
+          `Use <code>LIKE '${escHtml(pref.prefix)}%'</code>. The <code>%</code> symbol matches any sequence of characters.`
+        ),
         solution: `SELECT *\nFROM ${qt}\nWHERE ${qc} LIKE ${sqlLiteral(pref.prefix + '%')};`,
         checkType: 'result_unordered',
       });
@@ -402,8 +530,14 @@ function buildLesson3(db, table, rng) {
     if (sub) {
       const tLikeSub = verifySelectTask(db, {
         id: 'l3-t5',
-        text: `Encuentra las filas donde ${codeTag(searchCol.name)} contenga la palabra o texto ${codeTag(sub.token)}.`,
-        hint: `Envuelve el texto con comodines: <code>LIKE '%${escHtml(sub.token)}%'</code>.`,
+        text: tr(
+          `Encuentra las filas donde ${codeTag(searchCol.name)} contenga la palabra o texto ${codeTag(sub.token)}.`,
+          `Find rows where ${codeTag(searchCol.name)} contains the text ${codeTag(sub.token)}.`
+        ),
+        hint: tr(
+          `Envuelve el texto con comodines: <code>LIKE '%${escHtml(sub.token)}%'</code>.`,
+          `Wrap the text with wildcards: <code>LIKE '%${escHtml(sub.token)}%'</code>.`
+        ),
         solution: `SELECT *\nFROM ${qt}\nWHERE ${qc} LIKE ${sqlLiteral('%' + sub.token + '%')};`,
         checkType: 'result_unordered',
       });
@@ -411,18 +545,33 @@ function buildLesson3(db, table, rng) {
     }
   }
 
-  const exCol = searchCol ? searchCol.name : 'nombre';
+  const exCol = searchCol ? searchCol.name : tr('nombre', 'name');
 
   return {
     id: 'lesson-3',
     number: '3',
-    shortTitle: 'Filtros WHERE (Texto)',
-    title: 'Lección 3: Consultas con restricciones de texto (Pt. 2)',
+    shortTitle: tr('Filtros WHERE (Texto)', 'WHERE Filters (Text)'),
+    title: tr('Lección 3: Consultas con restricciones de texto (Pt. 2)', 'Lesson 3: Queries with Text Constraints (Pt. 2)'),
     category: 'core',
     mode: 'select',
     focusTables: [table.name],
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>When filtering text columns (<code>TEXT</code>), wrap string literals in single quotes <code>'...'</code>. Alongside equality (<code>=</code>) and lists (<code>IN</code>), SQL provides <code>LIKE</code> for pattern matching.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Pattern matching with LIKE</div>
+        <pre><code>SELECT *
+FROM ${escHtml(table.name)}
+WHERE ${escHtml(exCol)} LIKE 'A%';</code></pre>
+      </div>
+      <ul>
+        <li><code>%</code> matches zero or more arbitrary characters.</li>
+        <li><code>_</code> matches any single character.</li>
+        <li><code>NOT LIKE</code> excludes rows matching the pattern.</li>
+      </ul>
+    `
+      : `
       <p>Cuando filtramos columnas de tipo texto (<code>TEXT</code>), encerramos los valores entre comillas simples <code>'...'</code>. Además de igualdad (<code>=</code>) y listas (<code>IN</code>), SQL ofrece <code>LIKE</code> para buscar patrones.</p>
       <div class="syntax-box">
         <div class="syntax-label">Búsqueda de patrones con LIKE</div>
@@ -458,8 +607,14 @@ function buildLesson4(db, numTable, textTable, rng) {
     const qc = quoteIdent(catCol.name);
     const tDist = verifySelectTask(db, {
       id: 'l4-t1',
-      text: `Lista todos los valores únicos (sin duplicados) de ${codeTag(catCol.name)} en ${codeTag(table.name)}, ordenados alfabéticamente (ascendente).`,
-      hint: `Combina <code>SELECT DISTINCT ${escHtml(catCol.name)}</code> con <code>ORDER BY ${escHtml(catCol.name)} ASC</code>.`,
+      text: tr(
+        `Lista todos los valores únicos (sin duplicados) de ${codeTag(catCol.name)} en ${codeTag(table.name)}, ordenados alfabéticamente (ascendente).`,
+        `List all unique values (without duplicates) of ${codeTag(catCol.name)} in ${codeTag(table.name)}, sorted alphabetically (ascending).`
+      ),
+      hint: tr(
+        `Combina <code>SELECT DISTINCT ${escHtml(catCol.name)}</code> con <code>ORDER BY ${escHtml(catCol.name)} ASC</code>.`,
+        `Combine <code>SELECT DISTINCT ${escHtml(catCol.name)}</code> with <code>ORDER BY ${escHtml(catCol.name)} ASC</code>.`
+      ),
       solution: `SELECT DISTINCT ${qc}\nFROM ${qt}\nWHERE ${qc} IS NOT NULL\nORDER BY ${qc} ASC;`,
       checkType: 'result_ordered',
       requireKeywords: ['DISTINCT', 'ORDER BY'],
@@ -469,7 +624,7 @@ function buildLesson4(db, numTable, textTable, rng) {
       if (catCol.nullCount === 0) {
         tDist.solution = `SELECT DISTINCT ${qc}\nFROM ${qt}\nORDER BY ${qc} ASC;`;
       } else {
-        tDist.text += ' (excluyendo nulos).';
+        tDist.text += tr(' (excluyendo nulos).', ' (excluding nulls).');
       }
       tasks.push(tDist);
     }
@@ -482,8 +637,14 @@ function buildLesson4(db, numTable, textTable, rng) {
 
     const tTop = verifySelectTask(db, {
       id: 'l4-t2',
-      text: `Muestra los <strong>${topN}</strong> registros de ${codeTag(table.name)} con mayor ${codeTag(numCol.name)} (orden descendente). Incluye ${codeTag(labelCol.name)}${labelCol.name !== numCol.name ? ` y ${codeTag(numCol.name)}` : ''}.`,
-      hint: `Usa <code>ORDER BY ${escHtml(numCol.name)} DESC LIMIT ${topN}</code>.`,
+      text: tr(
+        `Muestra los <strong>${topN}</strong> registros de ${codeTag(table.name)} con mayor ${codeTag(numCol.name)} (orden descendente). Incluye ${codeTag(labelCol.name)}${labelCol.name !== numCol.name ? ` y ${codeTag(numCol.name)}` : ''}.`,
+        `Show the top <strong>${topN}</strong> rows from ${codeTag(table.name)} with the highest ${codeTag(numCol.name)} (descending order). Include ${codeTag(labelCol.name)}${labelCol.name !== numCol.name ? ` and ${codeTag(numCol.name)}` : ''}.`
+      ),
+      hint: tr(
+        `Usa <code>ORDER BY ${escHtml(numCol.name)} DESC LIMIT ${topN}</code>.`,
+        `Use <code>ORDER BY ${escHtml(numCol.name)} DESC LIMIT ${topN}</code>.`
+      ),
       solution: `SELECT ${selectPart}\nFROM ${qt}\nORDER BY ${qn} DESC\nLIMIT ${topN};`,
       checkType: 'result_ordered',
       requireKeywords: ['ORDER BY', 'LIMIT'],
@@ -492,8 +653,14 @@ function buildLesson4(db, numTable, textTable, rng) {
 
     const tAsc = verifySelectTask(db, {
       id: 'l4-t3',
-      text: `Lista los primeros <strong>${topN}</strong> registros de ${codeTag(table.name)} ordenados por ${codeTag(labelCol.name)} en orden ascendente.`,
-      hint: `Usa <code>ORDER BY ${escHtml(labelCol.name)} ASC LIMIT ${topN}</code>.`,
+      text: tr(
+        `Lista los primeros <strong>${topN}</strong> registros de ${codeTag(table.name)} ordenados por ${codeTag(labelCol.name)} en orden ascendente.`,
+        `List the first <strong>${topN}</strong> rows of ${codeTag(table.name)} sorted by ${codeTag(labelCol.name)} in ascending order.`
+      ),
+      hint: tr(
+        `Usa <code>ORDER BY ${escHtml(labelCol.name)} ASC LIMIT ${topN}</code>.`,
+        `Use <code>ORDER BY ${escHtml(labelCol.name)} ASC LIMIT ${topN}</code>.`
+      ),
       solution: `SELECT *\nFROM ${qt}\nORDER BY ${ql} ASC\nLIMIT ${topN};`,
       checkType: 'result_ordered',
       requireKeywords: ['ORDER BY', 'LIMIT'],
@@ -503,8 +670,14 @@ function buildLesson4(db, numTable, textTable, rng) {
     if (table.rowCount > topN + offsetN) {
       const tOffset = verifySelectTask(db, {
         id: 'l4-t4',
-        text: `Obtén los siguientes <strong>${topN}</strong> registros ordenados por ${codeTag(labelCol.name)} ascendente, saltando los primeros <strong>${offsetN}</strong> (paginación).`,
-        hint: `Agrega <code>LIMIT ${topN} OFFSET ${offsetN}</code> al final de tu consulta.`,
+        text: tr(
+          `Obtén los siguientes <strong>${topN}</strong> registros ordenados por ${codeTag(labelCol.name)} ascendente, saltando los primeros <strong>${offsetN}</strong> (paginación).`,
+          `Fetch the next <strong>${topN}</strong> rows sorted by ${codeTag(labelCol.name)} ascending, skipping the first <strong>${offsetN}</strong> (pagination).`
+        ),
+        hint: tr(
+          `Agrega <code>LIMIT ${topN} OFFSET ${offsetN}</code> al final de tu consulta.`,
+          `Append <code>LIMIT ${topN} OFFSET ${offsetN}</code> at the end of your query.`
+        ),
         solution: `SELECT *\nFROM ${qt}\nORDER BY ${ql} ASC\nLIMIT ${topN} OFFSET ${offsetN};`,
         checkType: 'result_ordered',
         requireKeywords: ['LIMIT', 'OFFSET'],
@@ -516,13 +689,29 @@ function buildLesson4(db, numTable, textTable, rng) {
   return {
     id: 'lesson-4',
     number: '4',
-    shortTitle: 'DISTINCT, ORDER BY y LIMIT',
-    title: 'Lección 4: Filtrado, ordenamiento y paginación',
+    shortTitle: tr('DISTINCT, ORDER BY y LIMIT', 'DISTINCT, ORDER BY & LIMIT'),
+    title: tr('Lección 4: Filtrado, ordenamiento y paginación', 'Lesson 4: Filtering, Sorting & Pagination'),
     category: 'core',
     mode: 'select',
     focusTables: [table.name],
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>You will often need to remove duplicates, sort query results, and return only a page or Top N subset of rows.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Deduplicate, sort, and limit results</div>
+        <pre><code>SELECT DISTINCT ${escHtml(catCol ? catCol.name : 'column')}
+FROM ${escHtml(table.name)}
+ORDER BY ${escHtml(numCol ? numCol.name : 'column')} DESC
+LIMIT 5 OFFSET 0;</code></pre>
+      </div>
+      <ul>
+        <li><code>DISTINCT</code> removes duplicate rows from the output.</li>
+        <li><code>ORDER BY col ASC | DESC</code> sorts from lowest to highest or highest to lowest.</li>
+        <li><code>LIMIT n OFFSET m</code> returns <code>n</code> rows while skipping the first <code>m</code>.</li>
+      </ul>
+    `
+      : `
       <p>Con frecuencia necesitarás eliminar duplicados, ordenar resultados y mostrar solo una página o un Top N de filas.</p>
       <div class="syntax-box">
         <div class="syntax-label">Eliminar duplicados, ordenar y limitar</div>
@@ -556,8 +745,14 @@ function buildLesson5(db, tables, rng) {
     const val = catCol.topValues[0].value;
     const t1 = verifySelectTask(db, {
       id: 'l5-t1',
-      text: `Muestra ${codeTag(labelCol.name)} de los registros de ${codeTag(table.name)} donde ${codeTag(catCol.name)} sea ${codeTag(val)}, ordenados alfabéticamente.`,
-      hint: `Combina <code>WHERE ${escHtml(catCol.name)} = ${sqlLiteral(val)}</code> con <code>ORDER BY ${escHtml(labelCol.name)} ASC</code>.`,
+      text: tr(
+        `Muestra ${codeTag(labelCol.name)} de los registros de ${codeTag(table.name)} donde ${codeTag(catCol.name)} sea ${codeTag(val)}, ordenados alfabéticamente.`,
+        `Show ${codeTag(labelCol.name)} for rows in ${codeTag(table.name)} where ${codeTag(catCol.name)} equals ${codeTag(val)}, sorted alphabetically.`
+      ),
+      hint: tr(
+        `Combina <code>WHERE ${escHtml(catCol.name)} = ${sqlLiteral(val)}</code> con <code>ORDER BY ${escHtml(labelCol.name)} ASC</code>.`,
+        `Combine <code>WHERE ${escHtml(catCol.name)} = ${sqlLiteral(val)}</code> with <code>ORDER BY ${escHtml(labelCol.name)} ASC</code>.`
+      ),
       solution: `SELECT ${quoteIdent(labelCol.name)}\nFROM ${qt}\nWHERE ${quoteIdent(catCol.name)} = ${sqlLiteral(val)}\nORDER BY ${quoteIdent(labelCol.name)} ASC;`,
       checkType: 'result_ordered',
     });
@@ -568,8 +763,14 @@ function buildLesson5(db, tables, rng) {
     const med = numCol.numericStats.median;
     const t2 = verifySelectTask(db, {
       id: 'l5-t2',
-      text: `Encuentra los 3 registros de ${codeTag(table.name)} con mayor ${codeTag(numCol.name)} cuyo valor sea al menos ${codeTag(formatNum(med))}. Muestra ${codeTag(labelCol.name)} y ${codeTag(numCol.name)}.`,
-      hint: `Filtra primero con <code>WHERE</code>, luego ordena con <code>ORDER BY ... DESC</code> y limita con <code>LIMIT 3</code>.`,
+      text: tr(
+        `Encuentra los 3 registros de ${codeTag(table.name)} con mayor ${codeTag(numCol.name)} cuyo valor sea al menos ${codeTag(formatNum(med))}. Muestra ${codeTag(labelCol.name)} y ${codeTag(numCol.name)}.`,
+        `Find the 3 rows in ${codeTag(table.name)} with the highest ${codeTag(numCol.name)} whose value is at least ${codeTag(formatNum(med))}. Show ${codeTag(labelCol.name)} and ${codeTag(numCol.name)}.`
+      ),
+      hint: tr(
+        `Filtra primero con <code>WHERE</code>, luego ordena con <code>ORDER BY ... DESC</code> y limita con <code>LIMIT 3</code>.`,
+        `Filter first with <code>WHERE</code>, then sort with <code>ORDER BY ... DESC</code> and cap with <code>LIMIT 3</code>.`
+      ),
       solution: `SELECT ${quoteIdent(labelCol.name)}, ${quoteIdent(numCol.name)}\nFROM ${qt}\nWHERE ${quoteIdent(numCol.name)} >= ${formatNum(med)}\nORDER BY ${quoteIdent(numCol.name)} DESC\nLIMIT 3;`,
       checkType: 'result_ordered',
     });
@@ -579,8 +780,14 @@ function buildLesson5(db, tables, rng) {
   if (table.rowCount >= 4 && numCol && labelCol) {
     const t3 = verifySelectTask(db, {
       id: 'l5-t3',
-      text: `Obtén el <strong>segundo</strong> registro con mayor ${codeTag(numCol.name)} en ${codeTag(table.name)} (muestra todas sus columnas).`,
-      hint: `Ordena de mayor a menor y usa <code>LIMIT 1 OFFSET 1</code>.`,
+      text: tr(
+        `Obtén el <strong>segundo</strong> registro con mayor ${codeTag(numCol.name)} en ${codeTag(table.name)} (muestra todas sus columnas).`,
+        `Get the <strong>second</strong> highest row by ${codeTag(numCol.name)} in ${codeTag(table.name)} (show all columns).`
+      ),
+      hint: tr(
+        `Ordena de mayor a menor y usa <code>LIMIT 1 OFFSET 1</code>.`,
+        `Sort from highest to lowest and use <code>LIMIT 1 OFFSET 1</code>.`
+      ),
       solution: `SELECT *\nFROM ${qt}\nORDER BY ${quoteIdent(numCol.name)} DESC\nLIMIT 1 OFFSET 1;`,
       checkType: 'result_ordered',
       requireKeywords: ['LIMIT', 'OFFSET'],
@@ -591,8 +798,14 @@ function buildLesson5(db, tables, rng) {
   if (tasks.length === 0) {
     tasks.push({
       id: 'l5-fb',
-      text: `Muestra los primeros 5 registros de ${codeTag(table.name)} ordenados por ${codeTag(labelCol.name)} descendente.`,
-      hint: `Usa <code>ORDER BY ${escHtml(labelCol.name)} DESC LIMIT 5</code>.`,
+      text: tr(
+        `Muestra los primeros 5 registros de ${codeTag(table.name)} ordenados por ${codeTag(labelCol.name)} descendente.`,
+        `Show the first 5 rows of ${codeTag(table.name)} sorted by ${codeTag(labelCol.name)} descending.`
+      ),
+      hint: tr(
+        `Usa <code>ORDER BY ${escHtml(labelCol.name)} DESC LIMIT 5</code>.`,
+        `Use <code>ORDER BY ${escHtml(labelCol.name)} DESC LIMIT 5</code>.`
+      ),
       solution: `SELECT *\nFROM ${qt}\nORDER BY ${quoteIdent(labelCol.name)} DESC\nLIMIT 5;`,
       checkType: 'result_ordered',
     });
@@ -601,13 +814,25 @@ function buildLesson5(db, tables, rng) {
   return {
     id: 'lesson-5',
     number: '5',
-    shortTitle: 'Repaso: SELECT simples',
-    title: 'Lección 5: Repaso de consultas SELECT simples',
+    shortTitle: tr('Repaso: SELECT simples', 'Review: Simple SELECTs'),
+    title: tr('Lección 5: Repaso de consultas SELECT simples', 'Lesson 5: Simple SELECT Queries Review'),
     category: 'core',
     mode: 'select',
     focusTables: [table.name],
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>In this review you will combine <code>SELECT</code>, <code>WHERE</code>, <code>ORDER BY</code>, <code>LIMIT</code>, and <code>OFFSET</code> on the <strong>${escHtml(table.name)}</strong> table.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Combined query structure</div>
+        <pre><code>SELECT column1, column2
+FROM ${escHtml(table.name)}
+WHERE condition
+ORDER BY column1 DESC
+LIMIT 5 OFFSET 0;</code></pre>
+      </div>
+    `
+      : `
       <p>En este repaso practicarás la combinación de <code>SELECT</code>, <code>WHERE</code>, <code>ORDER BY</code>, <code>LIMIT</code> y <code>OFFSET</code> sobre la tabla <strong>${escHtml(table.name)}</strong>.</p>
       <div class="syntax-box">
         <div class="syntax-label">Estructura combinada</div>
@@ -636,8 +861,14 @@ function buildLesson6(db, schema, rel, fallbackTable, rng) {
     if (cat && pk) {
       const tSelf = verifySelectTask(db, {
         id: 'l6-self',
-        text: `Tu base de datos no tiene dos tablas relacionadas por clave foránea, así que practicaremos un <strong>Self-JOIN</strong>: encuentra pares distintos de registros en ${codeTag(fallbackTable.name)} que compartan el mismo ${codeTag(cat.name)} (muestra <code>a.${escHtml(lbl.name)}</code> y <code>b.${escHtml(lbl.name)}</code> con <code>a.${escHtml(pk.name)} &lt; b.${escHtml(pk.name)}</code>).`,
-        hint: `Une la tabla consigo misma usando alias: <code>FROM ${escHtml(fallbackTable.name)} a INNER JOIN ${escHtml(fallbackTable.name)} b ON a.${escHtml(cat.name)} = b.${escHtml(cat.name)} AND a.${escHtml(pk.name)} &lt; b.${escHtml(pk.name)}</code>.`,
+        text: tr(
+          `Tu base de datos no tiene dos tablas relacionadas por clave foránea, así que practicaremos un <strong>Self-JOIN</strong>: encuentra pares distintos de registros en ${codeTag(fallbackTable.name)} que compartan el mismo ${codeTag(cat.name)} (muestra <code>a.${escHtml(lbl.name)}</code> y <code>b.${escHtml(lbl.name)}</code> con <code>a.${escHtml(pk.name)} &lt; b.${escHtml(pk.name)}</code>).`,
+          `Your database does not have two foreign-key-related tables, so let's practice a <strong>Self-JOIN</strong>: find distinct pairs of rows in ${codeTag(fallbackTable.name)} that share the same ${codeTag(cat.name)} (show <code>a.${escHtml(lbl.name)}</code> and <code>b.${escHtml(lbl.name)}</code> where <code>a.${escHtml(pk.name)} &lt; b.${escHtml(pk.name)}</code>).`
+        ),
+        hint: tr(
+          `Une la tabla consigo misma usando alias: <code>FROM ${escHtml(fallbackTable.name)} a INNER JOIN ${escHtml(fallbackTable.name)} b ON a.${escHtml(cat.name)} = b.${escHtml(cat.name)} AND a.${escHtml(pk.name)} &lt; b.${escHtml(pk.name)}</code>.`,
+          `Join the table to itself with aliases: <code>FROM ${escHtml(fallbackTable.name)} a INNER JOIN ${escHtml(fallbackTable.name)} b ON a.${escHtml(cat.name)} = b.${escHtml(cat.name)} AND a.${escHtml(pk.name)} &lt; b.${escHtml(pk.name)}</code>.`
+        ),
         solution: `SELECT a.${quoteIdent(lbl.name)}, b.${quoteIdent(lbl.name)}\nFROM ${qt} a\nINNER JOIN ${qt} b\n  ON a.${quoteIdent(cat.name)} = b.${quoteIdent(cat.name)}\n  AND a.${quoteIdent(pk.name)} < b.${quoteIdent(pk.name)};`,
         checkType: 'result_unordered',
         requireKeywords: ['JOIN'],
@@ -648,16 +879,16 @@ function buildLesson6(db, schema, rel, fallbackTable, rng) {
     return {
       id: 'lesson-6',
       number: '6',
-      shortTitle: 'Consultas con INNER JOIN',
-      title: 'Lección 6: Consultas multitabla con INNER JOIN',
+      shortTitle: tr('Consultas con INNER JOIN', 'Multi-table INNER JOINs'),
+      title: tr('Lección 6: Consultas multitabla con INNER JOIN', 'Lesson 6: Multi-table Queries with INNER JOIN'),
       category: 'core',
       mode: 'select',
-      adaptedBadge: 'Self-JOIN (1 tabla)',
+      adaptedBadge: tr('Self-JOIN (1 tabla)', 'Self-JOIN (1 table)'),
       focusTables: [fallbackTable.name],
       defaultQuery: `SELECT * FROM ${qt};`,
-      theoryHtml: `
-        <p><code>INNER JOIN</code> combina filas de dos tablas que coincidan según una condición en <code>ON</code>. Cuando tu base de datos tiene una sola tabla, también puedes unir una tabla consigo misma (<em>Self-JOIN</em>) usando alias.</p>
-      `,
+      theoryHtml: isEn()
+        ? `<p><code>INNER JOIN</code> combines rows from two tables matching an <code>ON</code> condition. When your database has only one table, you can also join a table with itself (<em>Self-JOIN</em>) using aliases.</p>`
+        : `<p><code>INNER JOIN</code> combina filas de dos tablas que coincidan según una condición en <code>ON</code>. Cuando tu base de datos tiene una sola tabla, también puedes unir una tabla consigo misma (<em>Self-JOIN</em>) usando alias.</p>`,
       tasks,
     };
   }
@@ -676,8 +907,14 @@ function buildLesson6(db, schema, rel, fallbackTable, rng) {
   // Task 1: Basic INNER JOIN
   const t1 = verifySelectTask(db, {
     id: 'l6-t1',
-    text: `Une ${codeTag(child.name)} con ${codeTag(parent.name)} usando ${codeTag('INNER JOIN')} para mostrar ${codeTag(`${child.name}.${cLabel.name}`)} junto a ${codeTag(`${parent.name}.${pLabel.name}`)}.`,
-    hint: `Conecta ${codeTag(`${child.name}.${rel.childCol} = ${parent.name}.${rel.parentCol}`)} en la cláusula <code>ON</code>.`,
+    text: tr(
+      `Une ${codeTag(child.name)} con ${codeTag(parent.name)} usando ${codeTag('INNER JOIN')} para mostrar ${codeTag(`${child.name}.${cLabel.name}`)} junto a ${codeTag(`${parent.name}.${pLabel.name}`)}.`,
+      `Join ${codeTag(child.name)} with ${codeTag(parent.name)} using ${codeTag('INNER JOIN')} to show ${codeTag(`${child.name}.${cLabel.name}`)} alongside ${codeTag(`${parent.name}.${pLabel.name}`)}.`
+    ),
+    hint: tr(
+      `Conecta ${codeTag(`${child.name}.${rel.childCol} = ${parent.name}.${rel.parentCol}`)} en la cláusula <code>ON</code>.`,
+      `Match ${codeTag(`${child.name}.${rel.childCol} = ${parent.name}.${rel.parentCol}`)} in the <code>ON</code> clause.`
+    ),
     solution: `SELECT ${qc}.${quoteIdent(cLabel.name)}, ${qp}.${quoteIdent(pLabel.name)}\nFROM ${qc}\nINNER JOIN ${qp}\n  ON ${qc}.${quoteIdent(rel.childCol)} = ${qp}.${quoteIdent(rel.parentCol)};`,
     checkType: 'result_unordered',
     requireKeywords: ['JOIN'],
@@ -690,8 +927,14 @@ function buildLesson6(db, schema, rel, fallbackTable, rng) {
     const numTblQ = quoteIdent(cNumTable.name);
     const t2 = verifySelectTask(db, {
       id: 'l6-t2',
-      text: `Muestra ${codeTag(`${child.name}.${cLabel.name}`)}, ${codeTag(`${parent.name}.${pLabel.name}`)} y ${codeTag(`${cNumTable.name}.${cNum.name}`)} únicamente cuando ${codeTag(cNum.name)} sea mayor que ${codeTag(formatNum(med))}.`,
-      hint: `Agrega <code>WHERE ${escHtml(cNumTable.name)}.${escHtml(cNum.name)} > ${formatNum(med)}</code> después del <code>JOIN</code>.`,
+      text: tr(
+        `Muestra ${codeTag(`${child.name}.${cLabel.name}`)}, ${codeTag(`${parent.name}.${pLabel.name}`)} y ${codeTag(`${cNumTable.name}.${cNum.name}`)} únicamente cuando ${codeTag(cNum.name)} sea mayor que ${codeTag(formatNum(med))}.`,
+        `Show ${codeTag(`${child.name}.${cLabel.name}`)}, ${codeTag(`${parent.name}.${pLabel.name}`)}, and ${codeTag(`${cNumTable.name}.${cNum.name}`)} only where ${codeTag(cNum.name)} is greater than ${codeTag(formatNum(med))}.`
+      ),
+      hint: tr(
+        `Agrega <code>WHERE ${escHtml(cNumTable.name)}.${escHtml(cNum.name)} > ${formatNum(med)}</code> después del <code>JOIN</code>.`,
+        `Add <code>WHERE ${escHtml(cNumTable.name)}.${escHtml(cNum.name)} > ${formatNum(med)}</code> after the <code>JOIN</code>.`
+      ),
       solution: `SELECT ${qc}.${quoteIdent(cLabel.name)}, ${qp}.${quoteIdent(pLabel.name)}, ${numTblQ}.${quoteIdent(cNum.name)}\nFROM ${qc}\nINNER JOIN ${qp}\n  ON ${qc}.${quoteIdent(rel.childCol)} = ${qp}.${quoteIdent(rel.parentCol)}\nWHERE ${numTblQ}.${quoteIdent(cNum.name)} > ${formatNum(med)};`,
       checkType: 'result_unordered',
       requireKeywords: ['JOIN', 'WHERE'],
@@ -701,8 +944,14 @@ function buildLesson6(db, schema, rel, fallbackTable, rng) {
     // Task 3: INNER JOIN + ORDER BY DESC
     const t3 = verifySelectTask(db, {
       id: 'l6-t3',
-      text: `Lista ${codeTag(`${child.name}.${cLabel.name}`)}, ${codeTag(`${parent.name}.${pLabel.name}`)} y ${codeTag(cNum.name)} ordenados por ${codeTag(cNum.name)} de mayor a menor.`,
-      hint: `Añade <code>ORDER BY ${escHtml(cNumTable.name)}.${escHtml(cNum.name)} DESC</code> al final.`,
+      text: tr(
+        `Lista ${codeTag(`${child.name}.${cLabel.name}`)}, ${codeTag(`${parent.name}.${pLabel.name}`)} y ${codeTag(cNum.name)} ordenados por ${codeTag(cNum.name)} de mayor a menor.`,
+        `List ${codeTag(`${child.name}.${cLabel.name}`)}, ${codeTag(`${parent.name}.${pLabel.name}`)}, and ${codeTag(cNum.name)} ordered by ${codeTag(cNum.name)} descending.`
+      ),
+      hint: tr(
+        `Añade <code>ORDER BY ${escHtml(cNumTable.name)}.${escHtml(cNum.name)} DESC</code> al final.`,
+        `Add <code>ORDER BY ${escHtml(cNumTable.name)}.${escHtml(cNum.name)} DESC</code> at the end.`
+      ),
       solution: `SELECT ${qc}.${quoteIdent(cLabel.name)}, ${qp}.${quoteIdent(pLabel.name)}, ${numTblQ}.${quoteIdent(cNum.name)}\nFROM ${qc}\nINNER JOIN ${qp}\n  ON ${qc}.${quoteIdent(rel.childCol)} = ${qp}.${quoteIdent(rel.parentCol)}\nORDER BY ${numTblQ}.${quoteIdent(cNum.name)} DESC;`,
       checkType: 'result_ordered',
       requireKeywords: ['JOIN', 'ORDER BY'],
@@ -713,13 +962,25 @@ function buildLesson6(db, schema, rel, fallbackTable, rng) {
   return {
     id: 'lesson-6',
     number: '6',
-    shortTitle: 'Consultas con INNER JOIN',
-    title: 'Lección 6: Consultas multitabla con INNER JOIN',
+    shortTitle: tr('Consultas con INNER JOIN', 'Multi-table INNER JOINs'),
+    title: tr('Lección 6: Consultas multitabla con INNER JOIN', 'Lesson 6: Multi-table Queries with INNER JOIN'),
     category: 'core',
     mode: 'select',
     focusTables: [child.name, parent.name],
     defaultQuery: `SELECT *\nFROM ${qc}\nINNER JOIN ${qp}\n  ON ${qc}.${quoteIdent(rel.childCol)} = ${qp}.${quoteIdent(rel.parentCol)};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>In a normalized database, related data is split across tables linked by primary and foreign keys. <code>INNER JOIN</code> combines rows that have matching values in both tables.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Inner join between ${escHtml(child.name)} and ${escHtml(parent.name)}</div>
+        <pre><code>SELECT ${escHtml(child.name)}.${escHtml(cLabel.name)}, ${escHtml(parent.name)}.${escHtml(pLabel.name)}
+FROM ${escHtml(child.name)}
+INNER JOIN ${escHtml(parent.name)}
+  ON ${escHtml(child.name)}.${escHtml(rel.childCol)} = ${escHtml(parent.name)}.${escHtml(rel.parentCol)};</code></pre>
+      </div>
+      <p>Use <code>table.column</code> notation whenever both tables share column names (such as <code>id</code> or <code>name</code>).</p>
+    `
+      : `
       <p>En una base de datos normalizada, los datos relacionados se dividen en varias tablas conectadas por una clave primaria y una clave foránea. Con <code>INNER JOIN</code> unimos filas que tienen coincidencia en ambas tablas.</p>
       <div class="syntax-box">
         <div class="syntax-label">Unión interna entre ${escHtml(child.name)} y ${escHtml(parent.name)}</div>
@@ -742,14 +1003,19 @@ function buildLesson7(db, schema, rel, fallbackTable, rng) {
     return {
       id: 'lesson-7',
       number: '7',
-      shortTitle: 'Uniones LEFT JOIN',
-      title: 'Lección 7: Uniones externas (LEFT JOIN)',
+      shortTitle: tr('Uniones LEFT JOIN', 'OUTER / LEFT JOINs'),
+      title: tr('Lección 7: Uniones externas (LEFT JOIN)', 'Lesson 7: OUTER JOINs (LEFT JOIN)'),
       category: 'core',
       mode: 'select',
-      adaptedBadge: 'Requiere 2+ tablas relacionadas',
+      adaptedBadge: tr('Requiere 2+ tablas relacionadas', 'Requires 2+ related tables'),
       focusTables: [fallbackTable.name],
       defaultQuery: `SELECT * FROM ${quoteIdent(fallbackTable.name)};`,
-      theoryHtml: `
+      theoryHtml: isEn()
+        ? `
+        <p><code>LEFT JOIN</code> returns all rows from the left table along with matching rows from the right table; if there is no match, right-table columns appear as <code>NULL</code>.</p>
+        <div class="callout-warn">Your current database does not contain multiple related tables. Upload a database with 2 or more linked tables (or switch to a sample database) to practice <code>LEFT JOIN</code> exercises.</div>
+      `
+        : `
         <p><code>LEFT JOIN</code> devuelve todas las filas de la tabla izquierda junto con las coincidencias de la tabla derecha; si no existe coincidencia, las columnas de la derecha aparecen como <code>NULL</code>.</p>
         <div class="callout-warn">Tu base de datos actual no tiene múltiples tablas relacionadas. Sube una base de datos con 2 o más tablas relacionadas (o prueba una base de demostración) para practicar ejercicios de <code>LEFT JOIN</code>.</div>
       `,
@@ -768,8 +1034,14 @@ function buildLesson7(db, schema, rel, fallbackTable, rng) {
   // Task 1: All parent rows with matching child rows (LEFT JOIN)
   const t1 = verifySelectTask(db, {
     id: 'l7-t1',
-    text: `Lista <strong>todos</strong> los registros de ${codeTag(parent.name)} (${codeTag(pLabel.name)}) junto con su ${codeTag(`${child.name}.${cLabel.name}`)} asociado usando ${codeTag('LEFT JOIN')}, incluso si no tienen correspondencia en ${codeTag(child.name)}.`,
-    hint: `Coloca ${codeTag(parent.name)} en <code>FROM</code> y haz <code>LEFT JOIN ${escHtml(child.name)}</code>.`,
+    text: tr(
+      `Lista <strong>todos</strong> los registros de ${codeTag(parent.name)} (${codeTag(pLabel.name)}) junto con su ${codeTag(`${child.name}.${cLabel.name}`)} asociado usando ${codeTag('LEFT JOIN')}, incluso si no tienen correspondencia en ${codeTag(child.name)}.`,
+      `List <strong>all</strong> rows from ${codeTag(parent.name)} (${codeTag(pLabel.name)}) alongside their associated ${codeTag(`${child.name}.${cLabel.name}`)} using ${codeTag('LEFT JOIN')}, even if there is no match in ${codeTag(child.name)}.`
+    ),
+    hint: tr(
+      `Coloca ${codeTag(parent.name)} en <code>FROM</code> y haz <code>LEFT JOIN ${escHtml(child.name)}</code>.`,
+      `Put ${codeTag(parent.name)} in <code>FROM</code> and write <code>LEFT JOIN ${escHtml(child.name)}</code>.`
+    ),
     solution: `SELECT ${qp}.${quoteIdent(pLabel.name)}, ${qc}.${quoteIdent(cLabel.name)}\nFROM ${qp}\nLEFT JOIN ${qc}\n  ON ${qp}.${quoteIdent(rel.parentCol)} = ${qc}.${quoteIdent(rel.childCol)};`,
     checkType: 'result_unordered',
     requireKeywords: ['LEFT'],
@@ -779,8 +1051,14 @@ function buildLesson7(db, schema, rel, fallbackTable, rng) {
   // Task 2: Distinct parents that DO have at least one child
   const t2 = verifySelectTask(db, {
     id: 'l7-t2',
-    text: `Muestra sin duplicados (${codeTag('DISTINCT')}) el ${codeTag(pLabel.name)} de cada registro de ${codeTag(parent.name)} que sí tenga al menos un registro relacionado en ${codeTag(child.name)}.`,
-    hint: `Puedes usar <code>INNER JOIN</code> o <code>LEFT JOIN ... WHERE ${escHtml(child.name)}.${escHtml(rel.childCol)} IS NOT NULL</code> con <code>SELECT DISTINCT</code>.`,
+    text: tr(
+      `Muestra sin duplicados (${codeTag('DISTINCT')}) el ${codeTag(pLabel.name)} de cada registro de ${codeTag(parent.name)} que sí tenga al menos un registro relacionado en ${codeTag(child.name)}.`,
+      `Show unique (${codeTag('DISTINCT')}) ${codeTag(pLabel.name)} values from ${codeTag(parent.name)} that have at least one matching row in ${codeTag(child.name)}.`
+    ),
+    hint: tr(
+      `Puedes usar <code>INNER JOIN</code> o <code>LEFT JOIN ... WHERE ${escHtml(child.name)}.${escHtml(rel.childCol)} IS NOT NULL</code> con <code>SELECT DISTINCT</code>.`,
+      `Use <code>INNER JOIN</code> or <code>LEFT JOIN ... WHERE ${escHtml(child.name)}.${escHtml(rel.childCol)} IS NOT NULL</code> with <code>SELECT DISTINCT</code>.`
+    ),
     solution: `SELECT DISTINCT ${qp}.${quoteIdent(pLabel.name)}\nFROM ${qp}\nINNER JOIN ${qc}\n  ON ${qp}.${quoteIdent(rel.parentCol)} = ${qc}.${quoteIdent(rel.childCol)};`,
     checkType: 'result_unordered',
     requireKeywords: ['DISTINCT', 'JOIN'],
@@ -791,8 +1069,14 @@ function buildLesson7(db, schema, rel, fallbackTable, rng) {
   if (rel.unmatchedParents > 0) {
     const t3 = verifySelectTask(db, {
       id: 'l7-t3',
-      text: `Encuentra los registros de ${codeTag(parent.name)} (${codeTag(pLabel.name)}) que <strong>no</strong> tienen ningún registro asociado en ${codeTag(child.name)}.`,
-      hint: `Haz un <code>LEFT JOIN</code> y filtra con <code>WHERE ${escHtml(child.name)}.${escHtml(rel.childCol)} IS NULL</code>.`,
+      text: tr(
+        `Encuentra los registros de ${codeTag(parent.name)} (${codeTag(pLabel.name)}) que <strong>no</strong> tienen ningún registro asociado en ${codeTag(child.name)}.`,
+        `Find rows in ${codeTag(parent.name)} (${codeTag(pLabel.name)}) that have <strong>no</strong> associated rows in ${codeTag(child.name)}.`
+      ),
+      hint: tr(
+        `Haz un <code>LEFT JOIN</code> y filtra con <code>WHERE ${escHtml(child.name)}.${escHtml(rel.childCol)} IS NULL</code>.`,
+        `Perform a <code>LEFT JOIN</code> and filter with <code>WHERE ${escHtml(child.name)}.${escHtml(rel.childCol)} IS NULL</code>.`
+      ),
       solution: `SELECT ${qp}.${quoteIdent(pLabel.name)}\nFROM ${qp}\nLEFT JOIN ${qc}\n  ON ${qp}.${quoteIdent(rel.parentCol)} = ${qc}.${quoteIdent(rel.childCol)}\nWHERE ${qc}.${quoteIdent(rel.childCol)} IS NULL;`,
       checkType: 'result_unordered',
       requireKeywords: ['LEFT', 'IS NULL'],
@@ -803,13 +1087,25 @@ function buildLesson7(db, schema, rel, fallbackTable, rng) {
   return {
     id: 'lesson-7',
     number: '7',
-    shortTitle: 'Uniones LEFT JOIN',
-    title: 'Lección 7: Uniones externas (OUTER / LEFT JOIN)',
+    shortTitle: tr('Uniones LEFT JOIN', 'OUTER / LEFT JOINs'),
+    title: tr('Lección 7: Uniones externas (OUTER / LEFT JOIN)', 'Lesson 7: OUTER JOINs (LEFT JOIN)'),
     category: 'core',
     mode: 'select',
     focusTables: [parent.name, child.name],
     defaultQuery: `SELECT ${qp}.${quoteIdent(pLabel.name)}, ${qc}.${quoteIdent(cLabel.name)}\nFROM ${qp}\nLEFT JOIN ${qc}\n  ON ${qp}.${quoteIdent(rel.parentCol)} = ${qc}.${quoteIdent(rel.childCol)};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>Unlike <code>INNER JOIN</code> (which discards unmatched rows), a <code>LEFT JOIN</code> keeps <strong>all</strong> rows from the left table and fills right-table columns with <code>NULL</code> when no match exists.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Keep all rows from ${escHtml(parent.name)}</div>
+        <pre><code>SELECT ${escHtml(parent.name)}.${escHtml(pLabel.name)}, ${escHtml(child.name)}.${escHtml(cLabel.name)}
+FROM ${escHtml(parent.name)}
+LEFT JOIN ${escHtml(child.name)}
+  ON ${escHtml(parent.name)}.${escHtml(rel.parentCol)} = ${escHtml(child.name)}.${escHtml(rel.childCol)};</code></pre>
+      </div>
+      <p>This pattern is essential for finding unmatched or "orphan" records without related activity (by combining it with <code>WHERE right_table.id IS NULL</code>).</p>
+    `
+      : `
       <p>A diferencia de <code>INNER JOIN</code> (que descarta filas sin coincidencia), un <code>LEFT JOIN</code> conserva <strong>todas</strong> las filas de la tabla izquierda y rellena con <code>NULL</code> las columnas de la tabla derecha cuando no hay correspondencia.</p>
       <div class="syntax-box">
         <div class="syntax-label">Conservar todas las filas de ${escHtml(parent.name)}</div>
@@ -839,8 +1135,14 @@ function buildLesson8(db, schema, nullTable, leftJoinRel, fallbackTable, rng) {
 
     const t1 = verifySelectTask(db, {
       id: 'l8-t1',
-      text: `Encuentra todos los registros de ${codeTag(nullTable.name)} donde la columna ${codeTag(nCol.name)} sea ${codeTag('NULL')} (sin dato).`,
-      hint: `Nunca uses <code>= NULL</code>; usa siempre <code>WHERE ${escHtml(nCol.name)} IS NULL</code>.`,
+      text: tr(
+        `Encuentra todos los registros de ${codeTag(nullTable.name)} donde la columna ${codeTag(nCol.name)} sea ${codeTag('NULL')} (sin dato).`,
+        `Find all rows in ${codeTag(nullTable.name)} where ${codeTag(nCol.name)} is ${codeTag('NULL')} (missing value).`
+      ),
+      hint: tr(
+        `Nunca uses <code>= NULL</code>; usa siempre <code>WHERE ${escHtml(nCol.name)} IS NULL</code>.`,
+        `Never use <code>= NULL</code>; always use <code>WHERE ${escHtml(nCol.name)} IS NULL</code>.`
+      ),
       solution: `SELECT *\nFROM ${qt}\nWHERE ${quoteIdent(nCol.name)} IS NULL;`,
       checkType: 'result_unordered',
       requireKeywords: ['IS NULL'],
@@ -849,8 +1151,11 @@ function buildLesson8(db, schema, nullTable, leftJoinRel, fallbackTable, rng) {
 
     const t2 = verifySelectTask(db, {
       id: 'l8-t2',
-      text: `Muestra ${codeTag(lbl.name)} y ${codeTag(nCol.name)} de las filas de ${codeTag(nullTable.name)} donde ${codeTag(nCol.name)} <strong>no</strong> sea nulo.`,
-      hint: `Usa <code>WHERE ${escHtml(nCol.name)} IS NOT NULL</code>.`,
+      text: tr(
+        `Muestra ${codeTag(lbl.name)} y ${codeTag(nCol.name)} de las filas de ${codeTag(nullTable.name)} donde ${codeTag(nCol.name)} <strong>no</strong> sea nulo.`,
+        `Show ${codeTag(lbl.name)} and ${codeTag(nCol.name)} for rows in ${codeTag(nullTable.name)} where ${codeTag(nCol.name)} is <strong>not</strong> null.`
+      ),
+      hint: tr(`Usa <code>WHERE ${escHtml(nCol.name)} IS NOT NULL</code>.`, `Use <code>WHERE ${escHtml(nCol.name)} IS NOT NULL</code>.`),
       solution: `SELECT ${quoteIdent(lbl.name)}, ${quoteIdent(nCol.name)}\nFROM ${qt}\nWHERE ${quoteIdent(nCol.name)} IS NOT NULL;`,
       checkType: 'result_unordered',
       requireKeywords: ['IS NOT NULL'],
@@ -869,8 +1174,14 @@ function buildLesson8(db, schema, nullTable, leftJoinRel, fallbackTable, rng) {
 
     const t3 = verifySelectTask(db, {
       id: 'l8-t3',
-      text: `Usando ${codeTag('LEFT JOIN')} e ${codeTag('IS NULL')}, encuentra los ${codeTag(pLabel.name)} de ${codeTag(parent.name)} que no aparecen en ${codeTag(child.name)}.`,
-      hint: `Une ${codeTag(parent.name)} con ${codeTag(child.name)} y filtra <code>WHERE ${escHtml(child.name)}.${escHtml(leftJoinRel.childCol)} IS NULL</code>.`,
+      text: tr(
+        `Usando ${codeTag('LEFT JOIN')} e ${codeTag('IS NULL')}, encuentra los ${codeTag(pLabel.name)} de ${codeTag(parent.name)} que no aparecen en ${codeTag(child.name)}.`,
+        `Using ${codeTag('LEFT JOIN')} and ${codeTag('IS NULL')}, find the ${codeTag(pLabel.name)} values from ${codeTag(parent.name)} that do not appear in ${codeTag(child.name)}.`
+      ),
+      hint: tr(
+        `Une ${codeTag(parent.name)} con ${codeTag(child.name)} y filtra <code>WHERE ${escHtml(child.name)}.${escHtml(leftJoinRel.childCol)} IS NULL</code>.`,
+        `Join ${codeTag(parent.name)} with ${codeTag(child.name)} and filter <code>WHERE ${escHtml(child.name)}.${escHtml(leftJoinRel.childCol)} IS NULL</code>.`
+      ),
       solution: `SELECT ${qp}.${quoteIdent(pLabel.name)}\nFROM ${qp}\nLEFT JOIN ${qc}\n  ON ${qp}.${quoteIdent(leftJoinRel.parentCol)} = ${qc}.${quoteIdent(leftJoinRel.childCol)}\nWHERE ${qc}.${quoteIdent(leftJoinRel.childCol)} IS NULL;`,
       checkType: 'result_unordered',
       requireKeywords: ['IS NULL'],
@@ -885,8 +1196,11 @@ function buildLesson8(db, schema, nullTable, leftJoinRel, fallbackTable, rng) {
     const col = fallbackTable.labelCol || fallbackTable.columns[0];
     const tFb = verifySelectTask(db, {
       id: 'l8-fb',
-      text: `Tu base de datos no contiene celdas vacías (<code>NULL</code>). Verifica qué filas de ${codeTag(fallbackTable.name)} tienen un valor válido (no nulo) en ${codeTag(col.name)}.`,
-      hint: `Usa <code>WHERE ${escHtml(col.name)} IS NOT NULL</code>.`,
+      text: tr(
+        `Tu base de datos no contiene celdas vacías (<code>NULL</code>). Verifica qué filas de ${codeTag(fallbackTable.name)} tienen un valor válido (no nulo) en ${codeTag(col.name)}.`,
+        `Your database has no empty (<code>NULL</code>) cells. Verify which rows in ${codeTag(fallbackTable.name)} have a valid (non-null) value in ${codeTag(col.name)}.`
+      ),
+      hint: tr(`Usa <code>WHERE ${escHtml(col.name)} IS NOT NULL</code>.`, `Use <code>WHERE ${escHtml(col.name)} IS NOT NULL</code>.`),
       solution: `SELECT *\nFROM ${qt}\nWHERE ${quoteIdent(col.name)} IS NOT NULL;`,
       checkType: 'result_unordered',
       requireKeywords: ['IS NOT NULL'],
@@ -895,18 +1209,29 @@ function buildLesson8(db, schema, nullTable, leftJoinRel, fallbackTable, rng) {
   }
 
   const mainTbl = focusTables[0] || fallbackTable.name;
-  const exCol = nullTable ? nullTable.nullableCols[0].name : (fallbackTable.labelCol?.name || 'columna');
+  const exCol = nullTable ? nullTable.nullableCols[0].name : (fallbackTable.labelCol?.name || tr('columna', 'column'));
 
   return {
     id: 'lesson-8',
     number: '8',
-    shortTitle: 'Trabajando con NULL',
-    title: 'Lección 8: Breve guía sobre valores NULL',
+    shortTitle: tr('Trabajando con NULL', 'Working with NULLs'),
+    title: tr('Lección 8: Breve guía sobre valores NULL', 'Lesson 8: A Short Note on NULLs'),
     category: 'core',
     mode: 'select',
     focusTables,
     defaultQuery: `SELECT * FROM ${quoteIdent(mainTbl)};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>In SQL, <code>NULL</code> represents a missing or unknown value. Because <code>NULL</code> is not equal to anything — not even another <code>NULL</code> — you cannot compare it using <code>=</code> or <code>!=</code>.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Checking for NULL values</div>
+        <pre><code>SELECT *
+FROM ${escHtml(mainTbl)}
+WHERE ${escHtml(exCol)} IS NULL;</code></pre>
+      </div>
+      <p>Always use <code>IS NULL</code> or <code>IS NOT NULL</code>. You can also replace nulls when displaying results with <code>COALESCE(${escHtml(exCol)}, 'N/A')</code>.</p>
+    `
+      : `
       <p>En SQL, <code>NULL</code> representa la ausencia de un valor (desconocido o vacío). Como <code>NULL</code> no es igual a nada —ni siquiera a otro <code>NULL</code>—, no puedes compararlo con <code>=</code> ni <code>!=</code>.</p>
       <div class="syntax-box">
         <div class="syntax-label">Comprobar valores nulos</div>
@@ -937,9 +1262,15 @@ function buildLesson9(db, numTable, textTable, rng) {
 
     const t1 = verifySelectTask(db, {
       id: 'l9-t1',
-      text: `Muestra ${codeTag(labelCol.name)} y el valor de ${codeTag(n1.name)} incrementado en un 10% (<code>${escHtml(n1.name)} * 1.1</code>) usando ${codeTag('ROUND(..., 2)')} con un alias descriptivo.`,
-      hint: `Escribe <code>SELECT ${escHtml(labelCol.name)}, ROUND(${escHtml(n1.name)} * 1.1, 2) AS valor_ajustado FROM ${escHtml(table.name)};</code>.`,
-      solution: `SELECT ${ql}, ROUND(${qn1} * 1.1, 2) AS valor_ajustado\nFROM ${qt};`,
+      text: tr(
+        `Muestra ${codeTag(labelCol.name)} y el valor de ${codeTag(n1.name)} incrementado en un 10% (<code>${escHtml(n1.name)} * 1.1</code>) usando ${codeTag('ROUND(..., 2)')} con un alias descriptivo.`,
+        `Show ${codeTag(labelCol.name)} and ${codeTag(n1.name)} increased by 10% (<code>${escHtml(n1.name)} * 1.1</code>) using ${codeTag('ROUND(..., 2)')} with a descriptive alias.`
+      ),
+      hint: tr(
+        `Escribe <code>SELECT ${escHtml(labelCol.name)}, ROUND(${escHtml(n1.name)} * 1.1, 2) AS valor_ajustado FROM ${escHtml(table.name)};</code>.`,
+        `Write <code>SELECT ${escHtml(labelCol.name)}, ROUND(${escHtml(n1.name)} * 1.1, 2) AS adjusted_value FROM ${escHtml(table.name)};</code>.`
+      ),
+      solution: `SELECT ${ql}, ROUND(${qn1} * 1.1, 2) AS ${tr('valor_ajustado', 'adjusted_value')}\nFROM ${qt};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
     });
@@ -949,9 +1280,15 @@ function buildLesson9(db, numTable, textTable, rng) {
       const qn2 = quoteIdent(n2.name);
       const t2 = verifySelectTask(db, {
         id: 'l9-t2',
-        text: `Calcula la diferencia <code>${escHtml(n1.name)} - ${escHtml(n2.name)}</code> para cada fila de ${codeTag(table.name)} junto con ${codeTag(labelCol.name)}.`,
-        hint: `Usa una expresión aritmética en el <code>SELECT</code>: <code>${escHtml(n1.name)} - ${escHtml(n2.name)} AS diferencia</code>.`,
-        solution: `SELECT ${ql}, (${qn1} - ${qn2}) AS diferencia\nFROM ${qt};`,
+        text: tr(
+          `Calcula la diferencia <code>${escHtml(n1.name)} - ${escHtml(n2.name)}</code> para cada fila de ${codeTag(table.name)} junto con ${codeTag(labelCol.name)}.`,
+          `Compute the difference <code>${escHtml(n1.name)} - ${escHtml(n2.name)}</code> for each row in ${codeTag(table.name)} alongside ${codeTag(labelCol.name)}.`
+        ),
+        hint: tr(
+          `Usa una expresión aritmética en el <code>SELECT</code>: <code>${escHtml(n1.name)} - ${escHtml(n2.name)} AS diferencia</code>.`,
+          `Use an arithmetic expression in <code>SELECT</code>: <code>${escHtml(n1.name)} - ${escHtml(n2.name)} AS difference</code>.`
+        ),
+        solution: `SELECT ${ql}, (${qn1} - ${qn2}) AS ${tr('diferencia', 'difference')}\nFROM ${qt};`,
         checkType: 'result_unordered',
         ignoreAliases: true,
       });
@@ -959,9 +1296,15 @@ function buildLesson9(db, numTable, textTable, rng) {
 
       const t3 = verifySelectTask(db, {
         id: 'l9-t3',
-        text: `Muestra ${codeTag(labelCol.name)} y el producto <code>${escHtml(n1.name)} * ${escHtml(n2.name)}</code> ordenado de mayor a menor por ese cálculo.`,
-        hint: `Define un alias con <code>AS total_calculado</code> y úsalo en <code>ORDER BY total_calculado DESC</code>.`,
-        solution: `SELECT ${ql}, (${qn1} * ${qn2}) AS total_calculado\nFROM ${qt}\nORDER BY total_calculado DESC;`,
+        text: tr(
+          `Muestra ${codeTag(labelCol.name)} y el producto <code>${escHtml(n1.name)} * ${escHtml(n2.name)}</code> ordenado de mayor a menor por ese cálculo.`,
+          `Show ${codeTag(labelCol.name)} and the product <code>${escHtml(n1.name)} * ${escHtml(n2.name)}</code> sorted from highest to lowest by that calculation.`
+        ),
+        hint: tr(
+          `Define un alias con <code>AS total_calculado</code> y úsalo en <code>ORDER BY total_calculado DESC</code>.`,
+          `Define an alias with <code>AS computed_total</code> and use it in <code>ORDER BY computed_total DESC</code>.`
+        ),
+        solution: `SELECT ${ql}, (${qn1} * ${qn2}) AS ${tr('total_calculado', 'computed_total')}\nFROM ${qt}\nORDER BY ${tr('total_calculado', 'computed_total')} DESC;`,
         checkType: 'result_ordered',
         ignoreAliases: true,
       });
@@ -969,8 +1312,14 @@ function buildLesson9(db, numTable, textTable, rng) {
     } else if (n1.numericStats && n1.numericStats.isInteger) {
       const tEven = verifySelectTask(db, {
         id: 'l9-t2b',
-        text: `Encuentra las filas de ${codeTag(table.name)} donde ${codeTag(n1.name)} sea un número <strong>par</strong> (resto de dividir entre 2 igual a 0).`,
-        hint: `Usa el operador módulo: <code>WHERE ${escHtml(n1.name)} % 2 = 0</code>.`,
+        text: tr(
+          `Encuentra las filas de ${codeTag(table.name)} donde ${codeTag(n1.name)} sea un número <strong>par</strong> (resto de dividir entre 2 igual a 0).`,
+          `Find rows in ${codeTag(table.name)} where ${codeTag(n1.name)} is an <strong>even</strong> number (remainder when divided by 2 equals 0).`
+        ),
+        hint: tr(
+          `Usa el operador módulo: <code>WHERE ${escHtml(n1.name)} % 2 = 0</code>.`,
+          `Use the modulo operator: <code>WHERE ${escHtml(n1.name)} % 2 = 0</code>.`
+        ),
         solution: `SELECT *\nFROM ${qt}\nWHERE ${qn1} % 2 = 0;`,
         checkType: 'result_unordered',
       });
@@ -984,27 +1333,42 @@ function buildLesson9(db, numTable, textTable, rng) {
     const tc2 = table.textCols[1];
     const tConcat = verifySelectTask(db, {
       id: 'l9-t4',
-      text: `Combina ${codeTag(tc1.name)} y ${codeTag(tc2.name)} en una sola columna separada por <code>' - '</code> usando el operador <code>||</code>.`,
-      hint: `En SQLite la concatenación usa <code>||</code>: <code>${escHtml(tc1.name)} || ' - ' || ${escHtml(tc2.name)} AS etiqueta</code>.`,
-      solution: `SELECT ${quoteIdent(tc1.name)} || ' - ' || ${quoteIdent(tc2.name)} AS etiqueta\nFROM ${qt};`,
+      text: tr(
+        `Combina ${codeTag(tc1.name)} y ${codeTag(tc2.name)} en una sola columna separada por <code>' - '</code> usando el operador <code>||</code>.`,
+        `Combine ${codeTag(tc1.name)} and ${codeTag(tc2.name)} into a single column separated by <code>' - '</code> using the <code>||</code> operator.`
+      ),
+      hint: tr(
+        `En SQLite la concatenación usa <code>||</code>: <code>${escHtml(tc1.name)} || ' - ' || ${escHtml(tc2.name)} AS etiqueta</code>.`,
+        `In SQLite, string concatenation uses <code>||</code>: <code>${escHtml(tc1.name)} || ' - ' || ${escHtml(tc2.name)} AS label</code>.`
+      ),
+      solution: `SELECT ${quoteIdent(tc1.name)} || ' - ' || ${quoteIdent(tc2.name)} AS ${tr('etiqueta', 'label')}\nFROM ${qt};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
     });
     if (tConcat) tasks.push(tConcat);
   }
 
-  const exNum = n1 ? n1.name : 'valor';
+  const exNum = n1 ? n1.name : tr('valor', 'value');
 
   return {
     id: 'lesson-9',
     number: '9',
-    shortTitle: 'Expresiones y Alias (AS)',
-    title: 'Lección 9: Consultas con expresiones matemáticas y alias',
+    shortTitle: tr('Expresiones y Alias (AS)', 'Expressions & Aliases (AS)'),
+    title: tr('Lección 9: Consultas con expresiones matemáticas y alias', 'Lesson 9: Queries with Expressions & Aliases'),
     category: 'core',
     mode: 'select',
     focusTables: [table.name],
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>Beyond selecting raw columns, SQL lets you compute arithmetic expressions (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>), functions like <code>ROUND()</code>, or string concatenation (<code>||</code>) and assign readable names with <code>AS</code>.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Expression with alias</div>
+        <pre><code>SELECT ${escHtml(labelCol.name)}, ROUND(${escHtml(exNum)} * 1.1, 2) AS with_increase
+FROM ${escHtml(table.name)};</code></pre>
+      </div>
+    `
+      : `
       <p>Además de seleccionar columnas tal como están guardadas, SQL permite calcular expresiones aritméticas (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>), funciones como <code>ROUND()</code> o concatenación de textos (<code>||</code>) y darles un nombre legible con <code>AS</code>.</p>
       <div class="syntax-box">
         <div class="syntax-label">Expresión con alias</div>
@@ -1031,9 +1395,15 @@ function buildLesson10(db, groupTable, numTable, rng) {
     const qn = quoteIdent(sameTableNum.name);
     const tMax = verifySelectTask(db, {
       id: 'l10-t1',
-      text: `Encuentra el valor <strong>máximo</strong> de ${codeTag(sameTableNum.name)} en la tabla ${codeTag(table.name)}.`,
-      hint: `Usa la función de agregación <code>MAX(${escHtml(sameTableNum.name)})</code>.`,
-      solution: `SELECT MAX(${qn}) AS maximo\nFROM ${qt};`,
+      text: tr(
+        `Encuentra el valor <strong>máximo</strong> de ${codeTag(sameTableNum.name)} en la tabla ${codeTag(table.name)}.`,
+        `Find the <strong>maximum</strong> value of ${codeTag(sameTableNum.name)} in ${codeTag(table.name)}.`
+      ),
+      hint: tr(
+        `Usa la función de agregación <code>MAX(${escHtml(sameTableNum.name)})</code>.`,
+        `Use the aggregate function <code>MAX(${escHtml(sameTableNum.name)})</code>.`
+      ),
+      solution: `SELECT MAX(${qn}) AS ${tr('maximo', 'max_value')}\nFROM ${qt};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
     });
@@ -1041,8 +1411,14 @@ function buildLesson10(db, groupTable, numTable, rng) {
   } else {
     const tCnt = verifySelectTask(db, {
       id: 'l10-t1b',
-      text: `Cuenta el número total de filas en la tabla ${codeTag(table.name)}.`,
-      hint: `Usa <code>SELECT COUNT(*) FROM ${escHtml(table.name)};</code>.`,
+      text: tr(
+        `Cuenta el número total de filas en la tabla ${codeTag(table.name)}.`,
+        `Count the total number of rows in ${codeTag(table.name)}.`
+      ),
+      hint: tr(
+        `Usa <code>SELECT COUNT(*) FROM ${escHtml(table.name)};</code>.`,
+        `Use <code>SELECT COUNT(*) FROM ${escHtml(table.name)};</code>.`
+      ),
       solution: `SELECT COUNT(*) AS total\nFROM ${qt};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
@@ -1056,9 +1432,15 @@ function buildLesson10(db, groupTable, numTable, rng) {
 
     const tAvg = verifySelectTask(db, {
       id: 'l10-t2',
-      text: `Para cada ${codeTag(catCol.name)}, calcula el <strong>promedio</strong> (${codeTag('AVG')}) de ${codeTag(sameTableNum.name)} en ${codeTag(table.name)}.`,
-      hint: `Agrupa con <code>GROUP BY ${escHtml(catCol.name)}</code> y selecciona <code>${escHtml(catCol.name)}, AVG(${escHtml(sameTableNum.name)})</code>.`,
-      solution: `SELECT ${qc}, AVG(${qn}) AS promedio\nFROM ${qt}\nGROUP BY ${qc};`,
+      text: tr(
+        `Para cada ${codeTag(catCol.name)}, calcula el <strong>promedio</strong> (${codeTag('AVG')}) de ${codeTag(sameTableNum.name)} en ${codeTag(table.name)}.`,
+        `For each ${codeTag(catCol.name)}, calculate the <strong>average</strong> (${codeTag('AVG')}) of ${codeTag(sameTableNum.name)} in ${codeTag(table.name)}.`
+      ),
+      hint: tr(
+        `Agrupa con <code>GROUP BY ${escHtml(catCol.name)}</code> y selecciona <code>${escHtml(catCol.name)}, AVG(${escHtml(sameTableNum.name)})</code>.`,
+        `Group with <code>GROUP BY ${escHtml(catCol.name)}</code> and select <code>${escHtml(catCol.name)}, AVG(${escHtml(sameTableNum.name)})</code>.`
+      ),
+      solution: `SELECT ${qc}, AVG(${qn}) AS ${tr('promedio', 'average')}\nFROM ${qt}\nGROUP BY ${qc};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
       requireKeywords: ['GROUP BY', 'AVG'],
@@ -1067,9 +1449,15 @@ function buildLesson10(db, groupTable, numTable, rng) {
 
     const tSum = verifySelectTask(db, {
       id: 'l10-t3',
-      text: `Calcula la <strong>suma total</strong> (${codeTag('SUM')}) de ${codeTag(sameTableNum.name)} para cada ${codeTag(catCol.name)}.`,
-      hint: `Usa <code>SUM(${escHtml(sameTableNum.name)})</code> junto con <code>GROUP BY ${escHtml(catCol.name)}</code>.`,
-      solution: `SELECT ${qc}, SUM(${qn}) AS suma_total\nFROM ${qt}\nGROUP BY ${qc};`,
+      text: tr(
+        `Calcula la <strong>suma total</strong> (${codeTag('SUM')}) de ${codeTag(sameTableNum.name)} para cada ${codeTag(catCol.name)}.`,
+        `Calculate the <strong>total sum</strong> (${codeTag('SUM')}) of ${codeTag(sameTableNum.name)} for each ${codeTag(catCol.name)}.`
+      ),
+      hint: tr(
+        `Usa <code>SUM(${escHtml(sameTableNum.name)})</code> junto con <code>GROUP BY ${escHtml(catCol.name)}</code>.`,
+        `Use <code>SUM(${escHtml(sameTableNum.name)})</code> together with <code>GROUP BY ${escHtml(catCol.name)}</code>.`
+      ),
+      solution: `SELECT ${qc}, SUM(${qn}) AS ${tr('suma_total', 'total_sum')}\nFROM ${qt}\nGROUP BY ${qc};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
       requireKeywords: ['GROUP BY', 'SUM'],
@@ -1079,9 +1467,15 @@ function buildLesson10(db, groupTable, numTable, rng) {
     const qc = quoteIdent(catCol.name);
     const tGroupCnt = verifySelectTask(db, {
       id: 'l10-t2b',
-      text: `Cuenta cuántos registros existen para cada valor de ${codeTag(catCol.name)} en ${codeTag(table.name)}.`,
-      hint: `Usa <code>SELECT ${escHtml(catCol.name)}, COUNT(*) FROM ${escHtml(table.name)} GROUP BY ${escHtml(catCol.name)};</code>.`,
-      solution: `SELECT ${qc}, COUNT(*) AS cantidad\nFROM ${qt}\nGROUP BY ${qc};`,
+      text: tr(
+        `Cuenta cuántos registros existen para cada valor de ${codeTag(catCol.name)} en ${codeTag(table.name)}.`,
+        `Count how many rows exist for each value of ${codeTag(catCol.name)} in ${codeTag(table.name)}.`
+      ),
+      hint: tr(
+        `Usa <code>SELECT ${escHtml(catCol.name)}, COUNT(*) FROM ${escHtml(table.name)} GROUP BY ${escHtml(catCol.name)};</code>.`,
+        `Use <code>SELECT ${escHtml(catCol.name)}, COUNT(*) FROM ${escHtml(table.name)} GROUP BY ${escHtml(catCol.name)};</code>.`
+      ),
+      solution: `SELECT ${qc}, COUNT(*) AS ${tr('cantidad', 'row_count')}\nFROM ${qt}\nGROUP BY ${qc};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
       requireKeywords: ['GROUP BY', 'COUNT'],
@@ -1092,13 +1486,23 @@ function buildLesson10(db, groupTable, numTable, rng) {
   return {
     id: 'lesson-10',
     number: '10',
-    shortTitle: 'Agregaciones y GROUP BY',
-    title: 'Lección 10: Funciones de agregación (Pt. 1)',
+    shortTitle: tr('Agregaciones y GROUP BY', 'Aggregates & GROUP BY'),
+    title: tr('Lección 10: Funciones de agregación (Pt. 1)', 'Lesson 10: Queries with Aggregates (Pt. 1)'),
     category: 'core',
     mode: 'select',
     focusTables: [table.name],
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>Aggregate functions summarize multiple rows into a single value: <code>COUNT()</code>, <code>MIN()</code>, <code>MAX()</code>, <code>AVG()</code>, and <code>SUM()</code>. Combined with <code>GROUP BY</code>, they produce one summary per group or category.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Grouped aggregation</div>
+        <pre><code>SELECT ${escHtml(catCol ? catCol.name : 'category')}, AVG(${escHtml(sameTableNum ? sameTableNum.name : 'value')}) AS average
+FROM ${escHtml(table.name)}
+GROUP BY ${escHtml(catCol ? catCol.name : 'category')};</code></pre>
+      </div>
+    `
+      : `
       <p>Las funciones de agregación resumen múltiples filas en un solo valor: <code>COUNT()</code>, <code>MIN()</code>, <code>MAX()</code>, <code>AVG()</code> y <code>SUM()</code>. Al combinarlas con <code>GROUP BY</code>, obtenemos un resumen por cada grupo o categoría.</p>
       <div class="syntax-box">
         <div class="syntax-label">Agregación agrupada</div>
@@ -1127,8 +1531,14 @@ function buildLesson11(db, groupTable, numTable, rng) {
 
     const t1 = verifySelectTask(db, {
       id: 'l11-t1',
-      text: `Cuenta cuántos registros de ${codeTag(table.name)} tienen ${codeTag(catCol.name)} igual a ${codeTag(topVal)}.`,
-      hint: `Usa <code>COUNT(*)</code> junto con <code>WHERE ${escHtml(catCol.name)} = ${sqlLiteral(topVal)}</code>.`,
+      text: tr(
+        `Cuenta cuántos registros de ${codeTag(table.name)} tienen ${codeTag(catCol.name)} igual a ${codeTag(topVal)}.`,
+        `Count how many rows in ${codeTag(table.name)} have ${codeTag(catCol.name)} equal to ${codeTag(topVal)}.`
+      ),
+      hint: tr(
+        `Usa <code>COUNT(*)</code> junto con <code>WHERE ${escHtml(catCol.name)} = ${sqlLiteral(topVal)}</code>.`,
+        `Use <code>COUNT(*)</code> together with <code>WHERE ${escHtml(catCol.name)} = ${sqlLiteral(topVal)}</code>.`
+      ),
       solution: `SELECT COUNT(*) AS total\nFROM ${qt}\nWHERE ${qc} = ${sqlLiteral(topVal)};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
@@ -1138,9 +1548,15 @@ function buildLesson11(db, groupTable, numTable, rng) {
 
     const t2 = verifySelectTask(db, {
       id: 'l11-t2',
-      text: `Cuenta cuántos registros tiene cada ${codeTag(catCol.name)} en ${codeTag(table.name)}.`,
-      hint: `Agrupa por ${codeTag(catCol.name)} y selecciona <code>${escHtml(catCol.name)}, COUNT(*)</code>.`,
-      solution: `SELECT ${qc}, COUNT(*) AS cantidad\nFROM ${qt}\nGROUP BY ${qc};`,
+      text: tr(
+        `Cuenta cuántos registros tiene cada ${codeTag(catCol.name)} en ${codeTag(table.name)}.`,
+        `Count how many rows belong to each ${codeTag(catCol.name)} in ${codeTag(table.name)}.`
+      ),
+      hint: tr(
+        `Agrupa por ${codeTag(catCol.name)} y selecciona <code>${escHtml(catCol.name)}, COUNT(*)</code>.`,
+        `Group by ${codeTag(catCol.name)} and select <code>${escHtml(catCol.name)}, COUNT(*)</code>.`
+      ),
+      solution: `SELECT ${qc}, COUNT(*) AS ${tr('cantidad', 'row_count')}\nFROM ${qt}\nGROUP BY ${qc};`,
       checkType: 'result_unordered',
       ignoreAliases: true,
       requireKeywords: ['GROUP BY', 'COUNT'],
@@ -1155,9 +1571,15 @@ function buildLesson11(db, groupTable, numTable, rng) {
       const threshold = minCnt;
       const tHaving = verifySelectTask(db, {
         id: 'l11-t3',
-        text: `Muestra únicamente los grupos de ${codeTag(catCol.name)} y su conteo que tengan <strong>más de ${threshold}</strong> registro${threshold === 1 ? '' : 's'}.`,
-        hint: `Usa <code>HAVING COUNT(*) > ${threshold}</code> después de <code>GROUP BY</code>.`,
-        solution: `SELECT ${qc}, COUNT(*) AS cantidad\nFROM ${qt}\nGROUP BY ${qc}\nHAVING COUNT(*) > ${threshold};`,
+        text: tr(
+          `Muestra únicamente los grupos de ${codeTag(catCol.name)} y su conteo que tengan <strong>más de ${threshold}</strong> registro${threshold === 1 ? '' : 's'}.`,
+          `Show only the ${codeTag(catCol.name)} groups and their count that have <strong>more than ${threshold}</strong> row${threshold === 1 ? '' : 's'}.`
+        ),
+        hint: tr(
+          `Usa <code>HAVING COUNT(*) > ${threshold}</code> después de <code>GROUP BY</code>.`,
+          `Use <code>HAVING COUNT(*) > ${threshold}</code> after <code>GROUP BY</code>.`
+        ),
+        solution: `SELECT ${qc}, COUNT(*) AS ${tr('cantidad', 'row_count')}\nFROM ${qt}\nGROUP BY ${qc}\nHAVING COUNT(*) > ${threshold};`,
         checkType: 'result_unordered',
         ignoreAliases: true,
         requireKeywords: ['GROUP BY', 'HAVING'],
@@ -1174,9 +1596,15 @@ function buildLesson11(db, groupTable, numTable, rng) {
         if (!Number.isNaN(cutVal)) {
           const tHavingSum = verifySelectTask(db, {
             id: 'l11-t4',
-            text: `Obtén cada ${codeTag(catCol.name)} y la suma de ${codeTag(numCol.name)} únicamente para los grupos cuya suma sea <strong>mayor que ${formatNum(cutVal)}</strong>.`,
-            hint: `Usa <code>GROUP BY ${escHtml(catCol.name)} HAVING SUM(${escHtml(numCol.name)}) > ${formatNum(cutVal)}</code>.`,
-            solution: `SELECT ${qc}, SUM(${qn}) AS suma\nFROM ${qt}\nGROUP BY ${qc}\nHAVING SUM(${qn}) > ${formatNum(cutVal)};`,
+            text: tr(
+              `Obtén cada ${codeTag(catCol.name)} y la suma de ${codeTag(numCol.name)} únicamente para los grupos cuya suma sea <strong>mayor que ${formatNum(cutVal)}</strong>.`,
+              `Get each ${codeTag(catCol.name)} and the sum of ${codeTag(numCol.name)} only for groups whose sum is <strong>greater than ${formatNum(cutVal)}</strong>.`
+            ),
+            hint: tr(
+              `Usa <code>GROUP BY ${escHtml(catCol.name)} HAVING SUM(${escHtml(numCol.name)}) > ${formatNum(cutVal)}</code>.`,
+              `Use <code>GROUP BY ${escHtml(catCol.name)} HAVING SUM(${escHtml(numCol.name)}) > ${formatNum(cutVal)}</code>.`
+            ),
+            solution: `SELECT ${qc}, SUM(${qn}) AS ${tr('suma', 'total_sum')}\nFROM ${qt}\nGROUP BY ${qc}\nHAVING SUM(${qn}) > ${formatNum(cutVal)};`,
             checkType: 'result_unordered',
             ignoreAliases: true,
             requireKeywords: ['GROUP BY', 'HAVING', 'SUM'],
@@ -1190,13 +1618,24 @@ function buildLesson11(db, groupTable, numTable, rng) {
   return {
     id: 'lesson-11',
     number: '11',
-    shortTitle: 'Filtrado de grupos (HAVING)',
-    title: 'Lección 11: Funciones de agregación con HAVING (Pt. 2)',
+    shortTitle: tr('Filtrado de grupos (HAVING)', 'Group Filtering (HAVING)'),
+    title: tr('Lección 11: Funciones de agregación con HAVING (Pt. 2)', 'Lesson 11: Queries with Aggregates & HAVING (Pt. 2)'),
     category: 'core',
     mode: 'select',
     focusTables: [table.name],
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>The <code>WHERE</code> clause filters individual rows <em>before</em> grouping. When you need to filter aggregated groups (for example, by <code>COUNT()</code>, <code>SUM()</code>, or <code>AVG()</code>), use <code>HAVING</code> after <code>GROUP BY</code>.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Filtering groups with HAVING</div>
+        <pre><code>SELECT ${escHtml(catCol ? catCol.name : 'group_col')}, COUNT(*) AS total
+FROM ${escHtml(table.name)}
+GROUP BY ${escHtml(catCol ? catCol.name : 'group_col')}
+HAVING COUNT(*) &gt; 1;</code></pre>
+      </div>
+    `
+      : `
       <p>La cláusula <code>WHERE</code> filtra filas individuales <em>antes</em> de agrupar. Cuando necesitas filtrar grupos ya agregados (por ejemplo, según un <code>COUNT()</code>, <code>SUM()</code> o <code>AVG()</code>), debes usar <code>HAVING</code> después de <code>GROUP BY</code>.</p>
       <div class="syntax-box">
         <div class="syntax-label">Filtrar grupos con HAVING</div>
@@ -1228,8 +1667,14 @@ function buildLesson12(db, schema, rel, groupTable, rng) {
 
     const t1 = verifySelectTask(db, {
       id: 'l12-t1',
-      text: `Calcula cuántos registros de ${codeTag(child.name)} tiene cada ${codeTag(`${parent.name}.${pLabel.name}`)}, ordenado de mayor a menor cantidad.`,
-      hint: `Une ${codeTag(parent.name)} con ${codeTag(child.name)}, agrupa por <code>${escHtml(parent.name)}.${escHtml(pLabel.name)}</code> y ordena por <code>COUNT(*) DESC</code>.`,
+      text: tr(
+        `Calcula cuántos registros de ${codeTag(child.name)} tiene cada ${codeTag(`${parent.name}.${pLabel.name}`)}, ordenado de mayor a menor cantidad.`,
+        `Count how many rows in ${codeTag(child.name)} belong to each ${codeTag(`${parent.name}.${pLabel.name}`)}, ordered from highest to lowest.`
+      ),
+      hint: tr(
+        `Une ${codeTag(parent.name)} con ${codeTag(child.name)}, agrupa por <code>${escHtml(parent.name)}.${escHtml(pLabel.name)}</code> y ordena por <code>COUNT(*) DESC</code>.`,
+        `Join ${codeTag(parent.name)} with ${codeTag(child.name)}, group by <code>${escHtml(parent.name)}.${escHtml(pLabel.name)}</code>, and sort by <code>COUNT(*) DESC</code>.`
+      ),
       solution: `SELECT ${qp}.${quoteIdent(pLabel.name)}, COUNT(${qc}.${quoteIdent(rel.childCol)}) AS total\nFROM ${qp}\nINNER JOIN ${qc}\n  ON ${qp}.${quoteIdent(rel.parentCol)} = ${qc}.${quoteIdent(rel.childCol)}\nGROUP BY ${qp}.${quoteIdent(pLabel.name)}\nORDER BY total DESC;`,
       checkType: 'result_ordered',
       ignoreAliases: true,
@@ -1240,9 +1685,15 @@ function buildLesson12(db, schema, rel, groupTable, rng) {
     if (cNum) {
       const t2 = verifySelectTask(db, {
         id: 'l12-t2',
-        text: `Encuentra los <strong>3</strong> registros de ${codeTag(parent.name)} (${codeTag(pLabel.name)}) con mayor suma total de ${codeTag(`${child.name}.${cNum.name}`)}.`,
-        hint: `Combina <code>INNER JOIN</code>, <code>GROUP BY</code>, <code>SUM(${escHtml(child.name)}.${escHtml(cNum.name)})</code>, <code>ORDER BY ... DESC</code> y <code>LIMIT 3</code>.`,
-        solution: `SELECT ${qp}.${quoteIdent(pLabel.name)}, SUM(${qc}.${quoteIdent(cNum.name)}) AS suma_total\nFROM ${qp}\nINNER JOIN ${qc}\n  ON ${qp}.${quoteIdent(rel.parentCol)} = ${qc}.${quoteIdent(rel.childCol)}\nGROUP BY ${qp}.${quoteIdent(pLabel.name)}\nORDER BY suma_total DESC\nLIMIT 3;`,
+        text: tr(
+          `Encuentra los <strong>3</strong> registros de ${codeTag(parent.name)} (${codeTag(pLabel.name)}) con mayor suma total de ${codeTag(`${child.name}.${cNum.name}`)}.`,
+          `Find the top <strong>3</strong> rows from ${codeTag(parent.name)} (${codeTag(pLabel.name)}) with the highest total sum of ${codeTag(`${child.name}.${cNum.name}`)}.`
+        ),
+        hint: tr(
+          `Combina <code>INNER JOIN</code>, <code>GROUP BY</code>, <code>SUM(${escHtml(child.name)}.${escHtml(cNum.name)})</code>, <code>ORDER BY ... DESC</code> y <code>LIMIT 3</code>.`,
+          `Combine <code>INNER JOIN</code>, <code>GROUP BY</code>, <code>SUM(${escHtml(child.name)}.${escHtml(cNum.name)})</code>, <code>ORDER BY ... DESC</code>, and <code>LIMIT 3</code>.`
+        ),
+        solution: `SELECT ${qp}.${quoteIdent(pLabel.name)}, SUM(${qc}.${quoteIdent(cNum.name)}) AS ${tr('suma_total', 'total_sum')}\nFROM ${qp}\nINNER JOIN ${qc}\n  ON ${qp}.${quoteIdent(rel.parentCol)} = ${qc}.${quoteIdent(rel.childCol)}\nGROUP BY ${qp}.${quoteIdent(pLabel.name)}\nORDER BY ${tr('suma_total', 'total_sum')} DESC\nLIMIT 3;`,
         checkType: 'result_ordered',
         ignoreAliases: true,
         requireKeywords: ['JOIN', 'GROUP BY', 'ORDER BY', 'LIMIT'],
@@ -1257,9 +1708,15 @@ function buildLesson12(db, schema, rel, groupTable, rng) {
 
     const t1 = verifySelectTask(db, {
       id: 'l12-fb1',
-      text: `Muestra los 3 valores de ${codeTag(cat.name)} con mayor cantidad de filas en ${codeTag(groupTable.name)}, ordenados de mayor a menor.`,
-      hint: `Usa <code>GROUP BY</code>, <code>ORDER BY COUNT(*) DESC</code> y <code>LIMIT 3</code>.`,
-      solution: `SELECT ${quoteIdent(cat.name)}, COUNT(*) AS cantidad\nFROM ${qt}\nGROUP BY ${quoteIdent(cat.name)}\nORDER BY cantidad DESC\nLIMIT 3;`,
+      text: tr(
+        `Muestra los 3 valores de ${codeTag(cat.name)} con mayor cantidad de filas en ${codeTag(groupTable.name)}, ordenados de mayor a menor.`,
+        `Show the top 3 values of ${codeTag(cat.name)} with the most rows in ${codeTag(groupTable.name)}, ordered descending.`
+      ),
+      hint: tr(
+        `Usa <code>GROUP BY</code>, <code>ORDER BY COUNT(*) DESC</code> y <code>LIMIT 3</code>.`,
+        `Use <code>GROUP BY</code>, <code>ORDER BY COUNT(*) DESC</code>, and <code>LIMIT 3</code>.`
+      ),
+      solution: `SELECT ${quoteIdent(cat.name)}, COUNT(*) AS ${tr('cantidad', 'row_count')}\nFROM ${qt}\nGROUP BY ${quoteIdent(cat.name)}\nORDER BY ${tr('cantidad', 'row_count')} DESC\nLIMIT 3;`,
       checkType: 'result_ordered',
       ignoreAliases: true,
     });
@@ -1268,9 +1725,15 @@ function buildLesson12(db, schema, rel, groupTable, rng) {
     if (num) {
       const t2 = verifySelectTask(db, {
         id: 'l12-fb2',
-        text: `Obtén el promedio de ${codeTag(num.name)} por ${codeTag(cat.name)} en ${codeTag(groupTable.name)}, ordenado de mayor a menor promedio.`,
-        hint: `Usa <code>GROUP BY ${escHtml(cat.name)} ORDER BY AVG(${escHtml(num.name)}) DESC</code>.`,
-        solution: `SELECT ${quoteIdent(cat.name)}, AVG(${quoteIdent(num.name)}) AS promedio\nFROM ${qt}\nGROUP BY ${quoteIdent(cat.name)}\nORDER BY promedio DESC;`,
+        text: tr(
+          `Obtén el promedio de ${codeTag(num.name)} por ${codeTag(cat.name)} en ${codeTag(groupTable.name)}, ordenado de mayor a menor promedio.`,
+          `Calculate the average ${codeTag(num.name)} per ${codeTag(cat.name)} in ${codeTag(groupTable.name)}, ordered from highest to lowest.`
+        ),
+        hint: tr(
+          `Usa <code>GROUP BY ${escHtml(cat.name)} ORDER BY AVG(${escHtml(num.name)}) DESC</code>.`,
+          `Use <code>GROUP BY ${escHtml(cat.name)} ORDER BY AVG(${escHtml(num.name)}) DESC</code>.`
+        ),
+        solution: `SELECT ${quoteIdent(cat.name)}, AVG(${quoteIdent(num.name)}) AS ${tr('promedio', 'average')}\nFROM ${qt}\nGROUP BY ${quoteIdent(cat.name)}\nORDER BY ${tr('promedio', 'average')} DESC;`,
         checkType: 'result_ordered',
         ignoreAliases: true,
       });
@@ -1281,13 +1744,27 @@ function buildLesson12(db, schema, rel, groupTable, rng) {
   return {
     id: 'lesson-12',
     number: '12',
-    shortTitle: 'Orden de ejecución SQL',
-    title: 'Lección 12: Orden real de ejecución de una consulta',
+    shortTitle: tr('Orden de ejecución SQL', 'Order of Execution'),
+    title: tr('Lección 12: Orden real de ejecución de una consulta', 'Lesson 12: Order of Execution of a Query'),
     category: 'core',
     mode: 'select',
     focusTables,
     defaultQuery: `SELECT * FROM ${quoteIdent(focusTables[0])};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>Even though we write <code>SELECT</code> first, the SQL engine evaluates clauses in a specific logical order:</p>
+      <ol class="exec-order-list">
+        <li><strong>FROM &amp; JOIN</strong>: identifies source tables and combines matching rows.</li>
+        <li><strong>WHERE</strong>: filters individual rows before grouping.</li>
+        <li><strong>GROUP BY</strong>: groups the remaining rows by key columns.</li>
+        <li><strong>HAVING</strong>: filters grouped results using aggregates.</li>
+        <li><strong>SELECT</strong>: evaluates output columns and expressions.</li>
+        <li><strong>DISTINCT</strong>: removes duplicate rows from the result.</li>
+        <li><strong>ORDER BY</strong>: sorts the resulting rows.</li>
+        <li><strong>LIMIT / OFFSET</strong>: slices the final number of returned rows.</li>
+      </ol>
+    `
+      : `
       <p>Aunque escribimos <code>SELECT</code> al principio, el motor SQL evalúa las cláusulas en un orden lógico específico:</p>
       <ol class="exec-order-list">
         <li><strong>FROM y JOIN</strong>: identifica las tablas y combina las filas relacionadas.</li>
@@ -1318,16 +1795,17 @@ function buildLesson13(db, table, rng) {
     ? (Number(safeExec(db, `SELECT MAX(${quoteIdent(pkCol.name)}) FROM ${qt};`).values[0]?.[0] || 0) + 100)
     : 9999;
 
+  const testLabel = tr('Registro de Prueba SQL', 'SQL Test Record');
   const insertValues = cols.map((c) => {
     if (c === pkCol && (c.declaredType.includes('INT') || c.kind === 'id')) return nextId;
-    if (c === labelCol) return 'Registro de Prueba SQL';
+    if (c === labelCol) return testLabel;
     if (c.fk && c.samples.length > 0) return c.samples[0];
     if (c.kind === 'numeric') {
       return c.numericStats ? (c.numericStats.isInteger ? Math.round(c.numericStats.median || 10) : Number((c.numericStats.median || 10.5).toFixed(2))) : 10;
     }
     if (c.kind === 'date') return '2025-07-01';
     if (c.samples.length > 0) return c.samples[0];
-    return 'Ejemplo';
+    return tr('Ejemplo', 'Sample');
   });
 
   const colList = cols.map((c) => quoteIdent(c.name)).join(', ');
@@ -1337,23 +1815,41 @@ function buildLesson13(db, table, rng) {
   const tasks = [
     {
       id: 'l13-t1',
-      text: `Inserta una nueva fila en la tabla ${codeTag(table.name)} donde ${codeTag(labelCol.name)} sea ${codeTag('Registro de Prueba SQL')} (rellena el resto de columnas obligatorias con valores válidos).`,
-      hint: `Usa <code>INSERT INTO ${escHtml(table.name)} (${cols.map((c) => escHtml(c.name)).join(', ')}) VALUES (${escHtml(valList)});</code>`,
+      text: tr(
+        `Inserta una nueva fila en la tabla ${codeTag(table.name)} donde ${codeTag(labelCol.name)} sea ${codeTag(testLabel)} (rellena el resto de columnas obligatorias con valores válidos).`,
+        `Insert a new row into ${codeTag(table.name)} where ${codeTag(labelCol.name)} is ${codeTag(testLabel)} (fill the remaining required columns with valid values).`
+      ),
+      hint: tr(
+        `Usa <code>INSERT INTO ${escHtml(table.name)} (${cols.map((c) => escHtml(c.name)).join(', ')}) VALUES (${escHtml(valList)});</code>`,
+        `Use <code>INSERT INTO ${escHtml(table.name)} (${cols.map((c) => escHtml(c.name)).join(', ')}) VALUES (${escHtml(valList)});</code>`
+      ),
       solution: `INSERT INTO ${qt} (${colList})\nVALUES (${valList});`,
       checkType: 'dml_check',
       previewQuery: `SELECT * FROM ${qt};`,
       verifyFn: (mutatedDb) => {
         const res = safeExec(
           mutatedDb,
-          `SELECT COUNT(*) FROM ${qt} WHERE LOWER(CAST(${quoteIdent(labelCol.name)} AS TEXT)) = 'registro de prueba sql';`
+          `SELECT COUNT(*) FROM ${qt} WHERE LOWER(CAST(${quoteIdent(labelCol.name)} AS TEXT)) IN ('registro de prueba sql', 'sql test record');`
         );
         const total = safeExec(mutatedDb, `SELECT COUNT(*) FROM ${qt};`);
         const found = Number(res.values[0]?.[0] || 0);
         const newTotal = Number(total.values[0]?.[0] || 0);
         if (found >= 1 && newTotal > initialCount) {
-          return { passed: true, message: `¡Fila insertada correctamente! Ahora ${table.name} tiene ${newTotal} filas.` };
+          return {
+            passed: true,
+            message: tr(
+              `¡Fila insertada correctamente! Ahora ${table.name} tiene ${newTotal} filas.`,
+              `Row inserted successfully! ${table.name} now has ${newTotal} rows.`
+            ),
+          };
         }
-        return { passed: false, message: `No se encontró ninguna fila nueva con ${labelCol.name} = 'Registro de Prueba SQL'.` };
+        return {
+          passed: false,
+          message: tr(
+            `No se encontró ninguna fila nueva con ${labelCol.name} = '${testLabel}'.`,
+            `No new row found with ${labelCol.name} = '${testLabel}'.`
+          ),
+        };
       },
     },
   ];
@@ -1361,20 +1857,30 @@ function buildLesson13(db, table, rng) {
   return {
     id: 'lesson-13',
     number: '13',
-    shortTitle: 'Insertar filas (INSERT)',
-    title: 'Lección 13: Insertar datos con INSERT INTO',
+    shortTitle: tr('Insertar filas (INSERT)', 'Inserting Rows (INSERT)'),
+    title: tr('Lección 13: Insertar datos con INSERT INTO', 'Lesson 13: Inserting Rows with INSERT INTO'),
     category: 'core',
     mode: 'dml',
     focusTables: [table.name],
     defaultQuery: `INSERT INTO ${qt} (${colList})\nVALUES ();`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>The <code>INSERT INTO</code> statement adds new rows to a table. Specifying the column list explicitly is good practice so your query stays safe if the schema changes.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">INSERT INTO syntax</div>
+        <pre><code>INSERT INTO ${escHtml(table.name)} (${cols.slice(0, 3).map((c) => escHtml(c.name)).join(', ')})
+VALUES (value1, value2, value3);</code></pre>
+      </div>
+      <div class="callout-info"><strong>Safe mode (Sandbox):</strong> Changes run against a temporary in-memory copy and can be reset anytime. Click <strong>Run</strong> to test your statement.</div>
+    `
+      : `
       <p>La sentencia <code>INSERT INTO</code> añade nuevas filas a una tabla. Es buena práctica especificar explícitamente la lista de columnas para evitar errores si el esquema cambia.</p>
       <div class="syntax-box">
         <div class="syntax-label">Sintaxis de INSERT INTO</div>
         <pre><code>INSERT INTO ${escHtml(table.name)} (${cols.slice(0, 3).map((c) => escHtml(c.name)).join(', ')})
 VALUES (valor1, valor2, valor3);</code></pre>
       </div>
-      <div class="callout-info"><strong>Modo seguro (Sandbox):</strong> Las modificaciones se ejecutan sobre una copia temporal en memoria y puedes reiniciarlas en cualquier momento. Pulsa <strong>Ejecutar consulta</strong> para probar tu sentencia.</div>
+      <div class="callout-info"><strong>Modo seguro (Sandbox):</strong> Las modificaciones se ejecutan sobre una copia temporal en memoria y puedes reiniciarlas en cualquier momento. Pulsa <strong>Ejecutar</strong> para probar tu sentencia.</div>
     `,
     tasks,
   };
@@ -1393,13 +1899,19 @@ function buildLesson14(db, numTable, fallbackTable, rng) {
   const oldVal = firstRow ? firstRow[1] : null;
   const newVal = targetCol.kind === 'numeric'
     ? (typeof oldVal === 'number' ? Math.round((oldVal + 25) * 100) / 100 : 999)
-    : 'Actualizado SQL';
+    : tr('Actualizado SQL', 'SQL Updated');
 
   const tasks = [
     {
       id: 'l14-t1',
-      text: `Actualiza la fila de ${codeTag(table.name)} donde ${codeTag(pkCol.name)} = ${codeTag(targetId)} para cambiar ${codeTag(targetCol.name)} a ${codeTag(newVal)}.`,
-      hint: `Incluye siempre <code>WHERE ${escHtml(pkCol.name)} = ${sqlLiteral(targetId)}</code> para no modificar toda la tabla.`,
+      text: tr(
+        `Actualiza la fila de ${codeTag(table.name)} donde ${codeTag(pkCol.name)} = ${codeTag(targetId)} para cambiar ${codeTag(targetCol.name)} a ${codeTag(newVal)}.`,
+        `Update the row in ${codeTag(table.name)} where ${codeTag(pkCol.name)} = ${codeTag(targetId)} to set ${codeTag(targetCol.name)} to ${codeTag(newVal)}.`
+      ),
+      hint: tr(
+        `Incluye siempre <code>WHERE ${escHtml(pkCol.name)} = ${sqlLiteral(targetId)}</code> para no modificar toda la tabla.`,
+        `Always include <code>WHERE ${escHtml(pkCol.name)} = ${sqlLiteral(targetId)}</code> so you do not overwrite the entire table.`
+      ),
       solution: `UPDATE ${qt}\nSET ${quoteIdent(targetCol.name)} = ${sqlLiteral(newVal)}\nWHERE ${quoteIdent(pkCol.name)} = ${sqlLiteral(targetId)};`,
       checkType: 'dml_check',
       previewQuery: `SELECT * FROM ${qt};`,
@@ -1419,12 +1931,30 @@ function buildLesson14(db, numTable, fallbackTable, rng) {
           : String(val) === String(newVal);
 
         if (!matchVal) {
-          return { passed: false, message: `El valor de ${targetCol.name} para ${pkCol.name} = ${targetId} sigue siendo ${val === null ? 'NULL' : val}.` };
+          return {
+            passed: false,
+            message: tr(
+              `El valor de ${targetCol.name} para ${pkCol.name} = ${targetId} sigue siendo ${val === null ? 'NULL' : val}.`,
+              `The value of ${targetCol.name} for ${pkCol.name} = ${targetId} is still ${val === null ? 'NULL' : val}.`
+            ),
+          };
         }
         if (table.rowCount > 2 && changedCount === table.rowCount) {
-          return { passed: false, message: `¡Cuidado! Actualizaste TODAS las filas de ${table.name}. Agrega una cláusula WHERE.` };
+          return {
+            passed: false,
+            message: tr(
+              `¡Cuidado! Actualizaste TODAS las filas de ${table.name}. Agrega una cláusula WHERE.`,
+              `Careful! You updated ALL rows in ${table.name}. Add a WHERE clause.`
+            ),
+          };
         }
-        return { passed: true, message: `¡Registro actualizado correctamente sin afectar al resto de la tabla!` };
+        return {
+          passed: true,
+          message: tr(
+            `¡Registro actualizado correctamente sin afectar al resto de la tabla!`,
+            `Row updated successfully without affecting the rest of the table!`
+          ),
+        };
       },
     },
   ];
@@ -1432,13 +1962,23 @@ function buildLesson14(db, numTable, fallbackTable, rng) {
   return {
     id: 'lesson-14',
     number: '14',
-    shortTitle: 'Actualizar filas (UPDATE)',
-    title: 'Lección 14: Modificar datos con UPDATE',
+    shortTitle: tr('Actualizar filas (UPDATE)', 'Updating Rows (UPDATE)'),
+    title: tr('Lección 14: Modificar datos con UPDATE', 'Lesson 14: Updating Rows with UPDATE'),
     category: 'core',
     mode: 'dml',
     focusTables: [table.name],
     defaultQuery: `UPDATE ${qt}\nSET ${quoteIdent(targetCol.name)} = \nWHERE ${quoteIdent(pkCol.name)} = ${sqlLiteral(targetId)};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>The <code>UPDATE</code> statement modifies existing values in a table. <strong>Never forget the <code>WHERE</code> clause</strong>, or you will overwrite every row in the table.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">UPDATE syntax</div>
+        <pre><code>UPDATE ${escHtml(table.name)}
+SET ${escHtml(targetCol.name)} = new_value
+WHERE ${escHtml(pkCol.name)} = ${sqlLiteral(targetId)};</code></pre>
+      </div>
+    `
+      : `
       <p>La sentencia <code>UPDATE</code> modifica valores existentes en una tabla. <strong>Nunca olvides la cláusula <code>WHERE</code></strong>, o actualizarás todas las filas de la tabla.</p>
       <div class="syntax-box">
         <div class="syntax-label">Sintaxis de UPDATE</div>
@@ -1465,8 +2005,14 @@ function buildLesson15(db, numTable, fallbackTable, rng) {
   const tasks = [
     {
       id: 'l15-t1',
-      text: `Elimina de ${codeTag(table.name)} únicamente el registro cuyo ${codeTag(pkCol.name)} sea igual a ${codeTag(targetId)}.`,
-      hint: `Usa <code>DELETE FROM ${escHtml(table.name)} WHERE ${escHtml(pkCol.name)} = ${sqlLiteral(targetId)};</code>.`,
+      text: tr(
+        `Elimina de ${codeTag(table.name)} únicamente el registro cuyo ${codeTag(pkCol.name)} sea igual a ${codeTag(targetId)}.`,
+        `Delete from ${codeTag(table.name)} only the row where ${codeTag(pkCol.name)} equals ${codeTag(targetId)}.`
+      ),
+      hint: tr(
+        `Usa <code>DELETE FROM ${escHtml(table.name)} WHERE ${escHtml(pkCol.name)} = ${sqlLiteral(targetId)};</code>.`,
+        `Use <code>DELETE FROM ${escHtml(table.name)} WHERE ${escHtml(pkCol.name)} = ${sqlLiteral(targetId)};</code>.`
+      ),
       solution: `DELETE FROM ${qt}\nWHERE ${quoteIdent(pkCol.name)} = ${sqlLiteral(targetId)};`,
       checkType: 'dml_check',
       previewQuery: `SELECT * FROM ${qt};`,
@@ -1476,12 +2022,30 @@ function buildLesson15(db, numTable, fallbackTable, rng) {
         );
         const remaining = Number(safeExec(mutatedDb, `SELECT COUNT(*) FROM ${qt};`).values[0]?.[0] || 0);
         if (remaining === 0 && initialCount > 1) {
-          return { passed: false, message: `¡Eliminaste todas las filas! Recuerda incluir la condición WHERE.` };
+          return {
+            passed: false,
+            message: tr(
+              `¡Eliminaste todas las filas! Recuerda incluir la condición WHERE.`,
+              `You deleted every row! Remember to include a WHERE condition.`
+            ),
+          };
         }
         if (exists === 0 && remaining === initialCount - 1) {
-          return { passed: true, message: `¡Fila eliminada! Quedan ${remaining} registros en ${table.name}.` };
+          return {
+            passed: true,
+            message: tr(
+              `¡Fila eliminada! Quedan ${remaining} registros en ${table.name}.`,
+              `Row deleted! ${remaining} rows remain in ${table.name}.`
+            ),
+          };
         }
-        return { passed: false, message: `Aún existe el registro con ${pkCol.name} = ${targetId} o se eliminó un número distinto de filas.` };
+        return {
+          passed: false,
+          message: tr(
+            `Aún existe el registro con ${pkCol.name} = ${targetId} o se eliminó un número distinto de filas.`,
+            `The row with ${pkCol.name} = ${targetId} still exists or a different number of rows was deleted.`
+          ),
+        };
       },
     },
   ];
@@ -1489,13 +2053,22 @@ function buildLesson15(db, numTable, fallbackTable, rng) {
   return {
     id: 'lesson-15',
     number: '15',
-    shortTitle: 'Eliminar filas (DELETE)',
-    title: 'Lección 15: Eliminar registros con DELETE',
+    shortTitle: tr('Eliminar filas (DELETE)', 'Deleting Rows (DELETE)'),
+    title: tr('Lección 15: Eliminar registros con DELETE', 'Lesson 15: Deleting Rows with DELETE'),
     category: 'core',
     mode: 'dml',
     focusTables: [table.name],
     defaultQuery: `DELETE FROM ${qt}\nWHERE ;`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>The <code>DELETE FROM</code> statement removes rows from a table. Just like with <code>UPDATE</code>, omitting <code>WHERE</code> deletes every row. A good habit is to test your condition with <code>SELECT *</code> first.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">DELETE syntax</div>
+        <pre><code>DELETE FROM ${escHtml(table.name)}
+WHERE ${escHtml(pkCol.name)} = ${sqlLiteral(targetId)};</code></pre>
+      </div>
+    `
+      : `
       <p>La sentencia <code>DELETE FROM</code> elimina filas de una tabla. Al igual que con <code>UPDATE</code>, omitir <code>WHERE</code> borraría toda la tabla. Un buen hábito profesional es probar primero tu condición con un <code>SELECT *</code>.</p>
       <div class="syntax-box">
         <div class="syntax-label">Sintaxis de DELETE</div>
@@ -1515,22 +2088,40 @@ function buildLesson16(primaryTable) {
   const tasks = [
     {
       id: 'l16-t1',
-      text: `Crea una nueva tabla llamada ${codeTag(newTable)} con las columnas: ${codeTag('id')} (INTEGER PRIMARY KEY), ${codeTag('descripcion')} (TEXT) y ${codeTag('puntuacion')} (REAL).`,
-      hint: `Usa <code>CREATE TABLE ${escHtml(newTable)} (id INTEGER PRIMARY KEY, descripcion TEXT, puntuacion REAL);</code>`,
+      text: tr(
+        `Crea una nueva tabla llamada ${codeTag(newTable)} con las columnas: ${codeTag('id')} (INTEGER PRIMARY KEY), ${codeTag('descripcion')} (TEXT) y ${codeTag('puntuacion')} (REAL).`,
+        `Create a new table named ${codeTag(newTable)} with columns: ${codeTag('id')} (INTEGER PRIMARY KEY), ${codeTag('descripcion')} (TEXT), and ${codeTag('puntuacion')} (REAL).`
+      ),
+      hint: tr(
+        `Usa <code>CREATE TABLE ${escHtml(newTable)} (id INTEGER PRIMARY KEY, descripcion TEXT, puntuacion REAL);</code>`,
+        `Use <code>CREATE TABLE ${escHtml(newTable)} (id INTEGER PRIMARY KEY, descripcion TEXT, puntuacion REAL);</code>`
+      ),
       solution: `CREATE TABLE ${quoteIdent(newTable)} (\n  id INTEGER PRIMARY KEY,\n  descripcion TEXT,\n  puntuacion REAL\n);`,
       checkType: 'dml_check',
       previewQuery: `PRAGMA table_info(${quoteIdent(newTable)});`,
       verifyFn: (mutatedDb) => {
         const res = safeExec(mutatedDb, `PRAGMA table_info(${quoteIdent(newTable)});`);
         if (!res.ok || res.values.length === 0) {
-          return { passed: false, message: `La tabla "${newTable}" aún no existe.` };
+          return {
+            passed: false,
+            message: tr(`La tabla "${newTable}" aún no existe.`, `Table "${newTable}" does not exist yet.`),
+          };
         }
         const colNames = res.values.map((r) => String(r[1]).toLowerCase());
         const missing = ['id', 'descripcion', 'puntuacion'].filter((c) => !colNames.includes(c));
         if (missing.length > 0) {
-          return { passed: false, message: `Faltan las columnas: ${missing.join(', ')}.` };
+          return {
+            passed: false,
+            message: tr(`Faltan las columnas: ${missing.join(', ')}.`, `Missing columns: ${missing.join(', ')}.`),
+          };
         }
-        return { passed: true, message: `¡Tabla "${newTable}" creada con todas las columnas solicitadas!` };
+        return {
+          passed: true,
+          message: tr(
+            `¡Tabla "${newTable}" creada con todas las columnas solicitadas!`,
+            `Table "${newTable}" created with all requested columns!`
+          ),
+        };
       },
     },
   ];
@@ -1538,13 +2129,25 @@ function buildLesson16(primaryTable) {
   return {
     id: 'lesson-16',
     number: '16',
-    shortTitle: 'Crear tablas (CREATE)',
-    title: 'Lección 16: Crear nuevas tablas con CREATE TABLE',
+    shortTitle: tr('Crear tablas (CREATE)', 'Creating Tables (CREATE)'),
+    title: tr('Lección 16: Crear nuevas tablas con CREATE TABLE', 'Lesson 16: Creating Tables with CREATE TABLE'),
     category: 'core',
     mode: 'dml',
     focusTables: [primaryTable.name],
     defaultQuery: `CREATE TABLE ${quoteIdent(newTable)} (\n  \n);`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>With <code>CREATE TABLE</code> you define a new table schema by specifying each column name, data type (<code>INTEGER</code>, <code>TEXT</code>, <code>REAL</code>, <code>BLOB</code>), and constraints such as <code>PRIMARY KEY</code>, <code>NOT NULL</code>, or <code>DEFAULT</code>.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">CREATE TABLE syntax</div>
+        <pre><code>CREATE TABLE IF NOT EXISTS example (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  value REAL DEFAULT 0
+);</code></pre>
+      </div>
+    `
+      : `
       <p>Con <code>CREATE TABLE</code> defines la estructura de una nueva tabla especificando el nombre de cada columna, su tipo de dato (<code>INTEGER</code>, <code>TEXT</code>, <code>REAL</code>, <code>BLOB</code>) y restricciones como <code>PRIMARY KEY</code>, <code>NOT NULL</code> o <code>DEFAULT</code>.</p>
       <div class="syntax-box">
         <div class="syntax-label">Sintaxis de CREATE TABLE</div>
@@ -1567,8 +2170,14 @@ function buildLesson17(primaryTable) {
   const tasks = [
     {
       id: 'l17-t1',
-      text: `Agrega una nueva columna llamada ${codeTag('notas_internas')} de tipo ${codeTag('TEXT')} a la tabla ${codeTag(primaryTable.name)}.`,
-      hint: `Usa <code>ALTER TABLE ${escHtml(primaryTable.name)} ADD COLUMN notas_internas TEXT;</code>`,
+      text: tr(
+        `Agrega una nueva columna llamada ${codeTag('notas_internas')} de tipo ${codeTag('TEXT')} a la tabla ${codeTag(primaryTable.name)}.`,
+        `Add a new column named ${codeTag('notas_internas')} of type ${codeTag('TEXT')} to the ${codeTag(primaryTable.name)} table.`
+      ),
+      hint: tr(
+        `Usa <code>ALTER TABLE ${escHtml(primaryTable.name)} ADD COLUMN notas_internas TEXT;</code>`,
+        `Use <code>ALTER TABLE ${escHtml(primaryTable.name)} ADD COLUMN notas_internas TEXT;</code>`
+      ),
       solution: `ALTER TABLE ${qt}\nADD COLUMN notas_internas TEXT;`,
       checkType: 'dml_check',
       previewQuery: `SELECT * FROM ${qt};`,
@@ -1576,15 +2185,33 @@ function buildLesson17(primaryTable) {
         const res = safeExec(mutatedDb, `PRAGMA table_info(${qt});`);
         const cols = res.values.map((r) => String(r[1]).toLowerCase());
         if (cols.includes('notas_internas')) {
-          return { passed: true, message: `¡Columna "notas_internas" añadida correctamente a ${primaryTable.name}!` };
+          return {
+            passed: true,
+            message: tr(
+              `¡Columna "notas_internas" añadida correctamente a ${primaryTable.name}!`,
+              `Column "notas_internas" added successfully to ${primaryTable.name}!`
+            ),
+          };
         }
-        return { passed: false, message: `La tabla ${primaryTable.name} aún no tiene la columna "notas_internas".` };
+        return {
+          passed: false,
+          message: tr(
+            `La tabla ${primaryTable.name} aún no tiene la columna "notas_internas".`,
+            `Table ${primaryTable.name} does not have the "notas_internas" column yet.`
+          ),
+        };
       },
     },
     {
       id: 'l17-t2',
-      text: `Agrega otra columna llamada ${codeTag('prioridad')} de tipo ${codeTag('INTEGER')} con valor por defecto ${codeTag('1')} a ${codeTag(primaryTable.name)}.`,
-      hint: `Usa <code>ALTER TABLE ${escHtml(primaryTable.name)} ADD COLUMN prioridad INTEGER DEFAULT 1;</code>`,
+      text: tr(
+        `Agrega otra columna llamada ${codeTag('prioridad')} de tipo ${codeTag('INTEGER')} con valor por defecto ${codeTag('1')} a ${codeTag(primaryTable.name)}.`,
+        `Add another column named ${codeTag('prioridad')} of type ${codeTag('INTEGER')} with default value ${codeTag('1')} to ${codeTag(primaryTable.name)}.`
+      ),
+      hint: tr(
+        `Usa <code>ALTER TABLE ${escHtml(primaryTable.name)} ADD COLUMN prioridad INTEGER DEFAULT 1;</code>`,
+        `Use <code>ALTER TABLE ${escHtml(primaryTable.name)} ADD COLUMN prioridad INTEGER DEFAULT 1;</code>`
+      ),
       solution: `ALTER TABLE ${qt}\nADD COLUMN prioridad INTEGER DEFAULT 1;`,
       checkType: 'dml_check',
       previewQuery: `SELECT * FROM ${qt};`,
@@ -1592,12 +2219,30 @@ function buildLesson17(primaryTable) {
         const res = safeExec(mutatedDb, `PRAGMA table_info(${qt});`);
         const col = res.values.find((r) => String(r[1]).toLowerCase() === 'prioridad');
         if (col && String(col[4]) === '1') {
-          return { passed: true, message: `¡Columna "prioridad" añadida con DEFAULT 1!` };
+          return {
+            passed: true,
+            message: tr(
+              `¡Columna "prioridad" añadida con DEFAULT 1!`,
+              `Column "prioridad" added with DEFAULT 1!`
+            ),
+          };
         }
         if (col) {
-          return { passed: false, message: `La columna "prioridad" existe, pero falta establecer DEFAULT 1.` };
+          return {
+            passed: false,
+            message: tr(
+              `La columna "prioridad" existe, pero falta establecer DEFAULT 1.`,
+              `Column "prioridad" exists, but DEFAULT 1 is missing.`
+            ),
+          };
         }
-        return { passed: false, message: `Aún no se ha añadido la columna "prioridad".` };
+        return {
+          passed: false,
+          message: tr(
+            `Aún no se ha añadido la columna "prioridad".`,
+            `Column "prioridad" has not been added yet.`
+          ),
+        };
       },
     },
   ];
@@ -1605,13 +2250,22 @@ function buildLesson17(primaryTable) {
   return {
     id: 'lesson-17',
     number: '17',
-    shortTitle: 'Modificar tablas (ALTER)',
-    title: 'Lección 17: Modificar esquemas con ALTER TABLE',
+    shortTitle: tr('Modificar tablas (ALTER)', 'Altering Tables (ALTER)'),
+    title: tr('Lección 17: Modificar esquemas con ALTER TABLE', 'Lesson 17: Altering Tables with ALTER TABLE'),
     category: 'core',
     mode: 'dml',
     focusTables: [primaryTable.name],
     defaultQuery: `ALTER TABLE ${qt}\nADD COLUMN ;`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>With <code>ALTER TABLE</code> you can evolve an existing table without rebuilding it from scratch: add new columns (<code>ADD COLUMN</code>), or rename tables and columns (<code>RENAME TO</code> / <code>RENAME COLUMN</code>).</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Adding a column with a default value</div>
+        <pre><code>ALTER TABLE ${escHtml(primaryTable.name)}
+ADD COLUMN tag TEXT DEFAULT 'general';</code></pre>
+      </div>
+    `
+      : `
       <p>Con <code>ALTER TABLE</code> puedes evolucionar una tabla existente sin recrearla desde cero: añadir nuevas columnas (<code>ADD COLUMN</code>), renombrar tablas o columnas (<code>RENAME TO</code> / <code>RENAME COLUMN</code>).</p>
       <div class="syntax-box">
         <div class="syntax-label">Añadir una columna con valor por defecto</div>
@@ -1632,20 +2286,35 @@ function buildLesson18(tables) {
   const tasks = [
     {
       id: 'l18-t1',
-      text: `Elimina por completo la tabla ${codeTag(target.name)} de la copia temporal usando ${codeTag('DROP TABLE')}.`,
-      hint: `Ejecuta <code>DROP TABLE IF EXISTS ${escHtml(target.name)};</code>`,
+      text: tr(
+        `Elimina por completo la tabla ${codeTag(target.name)} de la copia temporal usando ${codeTag('DROP TABLE')}.`,
+        `Completely remove the ${codeTag(target.name)} table from the temporary copy using ${codeTag('DROP TABLE')}.`
+      ),
+      hint: tr(
+        `Ejecuta <code>DROP TABLE IF EXISTS ${escHtml(target.name)};</code>`,
+        `Run <code>DROP TABLE IF EXISTS ${escHtml(target.name)};</code>`
+      ),
       solution: `DROP TABLE IF EXISTS ${qt};`,
       checkType: 'dml_check',
-      previewQuery: `SELECT name AS tablas_restantes FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';`,
+      previewQuery: `SELECT name AS ${tr('tablas_restantes', 'remaining_tables')} FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';`,
       verifyFn: (mutatedDb) => {
         const res = safeExec(
           mutatedDb,
           `SELECT name FROM sqlite_master WHERE type='table' AND LOWER(name) = LOWER(${sqlLiteral(target.name)});`
         );
         if (res.values.length === 0) {
-          return { passed: true, message: `¡Tabla "${target.name}" eliminada en el sandbox! (Tu archivo original sigue intacto).` };
+          return {
+            passed: true,
+            message: tr(
+              `¡Tabla "${target.name}" eliminada en el sandbox! (Tu archivo original sigue intacto).`,
+              `Table "${target.name}" dropped in sandbox! (Your original file remains intact).`
+            ),
+          };
         }
-        return { passed: false, message: `La tabla "${target.name}" todavía existe.` };
+        return {
+          passed: false,
+          message: tr(`La tabla "${target.name}" todavía existe.`, `Table "${target.name}" still exists.`),
+        };
       },
     },
   ];
@@ -1653,13 +2322,21 @@ function buildLesson18(tables) {
   return {
     id: 'lesson-18',
     number: '18',
-    shortTitle: 'Eliminar tablas (DROP)',
-    title: 'Lección 18: Eliminar tablas con DROP TABLE',
+    shortTitle: tr('Eliminar tablas (DROP)', 'Dropping Tables (DROP)'),
+    title: tr('Lección 18: Eliminar tablas con DROP TABLE', 'Lesson 18: Dropping Tables with DROP TABLE'),
     category: 'core',
     mode: 'dml',
     focusTables: [target.name],
     defaultQuery: `DROP TABLE IF EXISTS ;`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>While <code>DELETE</code> removes rows while keeping the table schema, <code>DROP TABLE</code> completely destroys both the table structure and all its data. Adding <code>IF EXISTS</code> prevents errors if the table does not exist.</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Dropping a table</div>
+        <pre><code>DROP TABLE IF EXISTS ${escHtml(target.name)};</code></pre>
+      </div>
+    `
+      : `
       <p>Mientras <code>DELETE</code> borra filas conservando la tabla, <code>DROP TABLE</code> destruye completamente la estructura de la tabla junto con todos sus datos. Añadir <code>IF EXISTS</code> evita errores si la tabla ya no existía.</p>
       <div class="syntax-box">
         <div class="syntax-label">Eliminar una tabla</div>
@@ -1685,8 +2362,14 @@ function buildTopicSubqueries(db, numTable, schema, rel, rng) {
     const ql = quoteIdent(labelCol.name);
     const tAboveAvg = verifySelectTask(db, {
       id: 'sub-t1',
-      text: `Usando una <strong>subconsulta</strong>, encuentra todos los registros de ${codeTag(numTable.name)} cuyo ${codeTag(numCol.name)} esté por <strong>encima del promedio</strong> general de esa columna.`,
-      hint: `Escribe <code>WHERE ${escHtml(numCol.name)} > (SELECT AVG(${escHtml(numCol.name)}) FROM ${escHtml(numTable.name)})</code>.`,
+      text: tr(
+        `Usando una <strong>subconsulta</strong>, encuentra todos los registros de ${codeTag(numTable.name)} cuyo ${codeTag(numCol.name)} esté por <strong>encima del promedio</strong> general de esa columna.`,
+        `Using a <strong>subquery</strong>, find all rows in ${codeTag(numTable.name)} where ${codeTag(numCol.name)} is <strong>above the overall average</strong> of that column.`
+      ),
+      hint: tr(
+        `Escribe <code>WHERE ${escHtml(numCol.name)} > (SELECT AVG(${escHtml(numCol.name)}) FROM ${escHtml(numTable.name)})</code>.`,
+        `Write <code>WHERE ${escHtml(numCol.name)} > (SELECT AVG(${escHtml(numCol.name)}) FROM ${escHtml(numTable.name)})</code>.`
+      ),
       solution: `SELECT ${ql}, ${qn}\nFROM ${qt}\nWHERE ${qn} > (SELECT AVG(${qn}) FROM ${qt});`,
       checkType: 'result_unordered',
       requireKeywords: ['AVG'],
@@ -1696,8 +2379,14 @@ function buildTopicSubqueries(db, numTable, schema, rel, rng) {
 
     const tMaxSub = verifySelectTask(db, {
       id: 'sub-t2',
-      text: `Encuentra la(s) fila(s) completa(s) de ${codeTag(numTable.name)} que tengan el valor <strong>mínimo</strong> de ${codeTag(numCol.name)} usando una subconsulta.`,
-      hint: `Usa <code>WHERE ${escHtml(numCol.name)} = (SELECT MIN(${escHtml(numCol.name)}) FROM ${escHtml(numTable.name)})</code>.`,
+      text: tr(
+        `Encuentra la(s) fila(s) completa(s) de ${codeTag(numTable.name)} que tengan el valor <strong>mínimo</strong> de ${codeTag(numCol.name)} usando una subconsulta.`,
+        `Find the full row(s) in ${codeTag(numTable.name)} that have the <strong>minimum</strong> value of ${codeTag(numCol.name)} using a subquery.`
+      ),
+      hint: tr(
+        `Usa <code>WHERE ${escHtml(numCol.name)} = (SELECT MIN(${escHtml(numCol.name)}) FROM ${escHtml(numTable.name)})</code>.`,
+        `Use <code>WHERE ${escHtml(numCol.name)} = (SELECT MIN(${escHtml(numCol.name)}) FROM ${escHtml(numTable.name)})</code>.`
+      ),
       solution: `SELECT *\nFROM ${qt}\nWHERE ${qn} = (SELECT MIN(${qn}) FROM ${qt});`,
       checkType: 'result_unordered',
       requireKeywords: ['MIN'],
@@ -1717,8 +2406,14 @@ function buildTopicSubqueries(db, numTable, schema, rel, rng) {
 
     const tInSub = verifySelectTask(db, {
       id: 'sub-t3',
-      text: `Usando ${codeTag('IN (SELECT ...)')}, lista el ${codeTag(pLabel.name)} de los registros de ${codeTag(parent.name)} que aparecen al menos una vez en ${codeTag(child.name)}.`,
-      hint: `Filtra <code>WHERE ${escHtml(rel.parentCol)} IN (SELECT ${escHtml(rel.childCol)} FROM ${escHtml(child.name)})</code>.`,
+      text: tr(
+        `Usando ${codeTag('IN (SELECT ...)')}, lista el ${codeTag(pLabel.name)} de los registros de ${codeTag(parent.name)} que aparecen al menos una vez en ${codeTag(child.name)}.`,
+        `Using ${codeTag('IN (SELECT ...)')}, list the ${codeTag(pLabel.name)} values from ${codeTag(parent.name)} that appear at least once in ${codeTag(child.name)}.`
+      ),
+      hint: tr(
+        `Filtra <code>WHERE ${escHtml(rel.parentCol)} IN (SELECT ${escHtml(rel.childCol)} FROM ${escHtml(child.name)})</code>.`,
+        `Filter with <code>WHERE ${escHtml(rel.parentCol)} IN (SELECT ${escHtml(rel.childCol)} FROM ${escHtml(child.name)})</code>.`
+      ),
       solution: `SELECT ${quoteIdent(pLabel.name)}\nFROM ${qp}\nWHERE ${quoteIdent(rel.parentCol)} IN (\n  SELECT ${quoteIdent(rel.childCol)} FROM ${qc}\n);`,
       checkType: 'result_unordered',
       requireSubquery: true,
@@ -1729,13 +2424,25 @@ function buildTopicSubqueries(db, numTable, schema, rel, rng) {
   return {
     id: 'topic-subqueries',
     number: 'E1',
-    shortTitle: 'Subconsultas (Subqueries)',
-    title: 'Tema Avanzado 1: Subconsultas anidadas',
+    shortTitle: tr('Subconsultas (Subqueries)', 'Subqueries'),
+    title: tr('Tema Avanzado 1: Subconsultas anidadas', 'Intermediate Topic 1: Nested Subqueries'),
     category: 'advanced',
     mode: 'select',
     focusTables,
     defaultQuery: `SELECT * FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>A <strong>subquery</strong> is a <code>SELECT</code> query nested inside another query (in <code>WHERE</code>, <code>FROM</code>, or <code>SELECT</code>). It lets you compare rows against overall aggregates (like the average) or filter by set membership (<code>IN</code> / <code>EXISTS</code>).</p>
+      <div class="syntax-box">
+        <div class="syntax-label">Scalar subquery in WHERE</div>
+        <pre><code>SELECT ${escHtml(labelCol.name)}, ${escHtml(numCol ? numCol.name : 'value')}
+FROM ${escHtml(numTable.name)}
+WHERE ${escHtml(numCol ? numCol.name : 'value')} &gt; (
+  SELECT AVG(${escHtml(numCol ? numCol.name : 'value')}) FROM ${escHtml(numTable.name)}
+);</code></pre>
+      </div>
+    `
+      : `
       <p>Una <strong>subconsulta</strong> es una consulta <code>SELECT</code> anidada dentro de otra consulta (en <code>WHERE</code>, <code>FROM</code> o <code>SELECT</code>). Permite comparar cada fila con agregados globales (como el promedio) o filtrar por membresía (<code>IN</code> / <code>EXISTS</code>).</p>
       <div class="syntax-box">
         <div class="syntax-label">Subconsulta escalar en WHERE</div>
@@ -1769,9 +2476,15 @@ function buildTopicSetOps(db, tables, primaryTable, rng) {
       const l2 = t2.labelCol;
       const tUnion = verifySelectTask(db, {
         id: 'set-t1',
-        text: `Combina en una sola lista los nombres de ${codeTag(`${table.name}.${l1.name}`)} y ${codeTag(`${t2.name}.${l2.name}`)} usando ${codeTag('UNION')}.`,
-        hint: `Une dos consultas <code>SELECT</code> con el mismo número de columnas mediante <code>UNION</code>.`,
-        solution: `SELECT ${quoteIdent(l1.name)} AS nombre FROM ${qt}\nUNION\nSELECT ${quoteIdent(l2.name)} AS nombre FROM ${quoteIdent(t2.name)};`,
+        text: tr(
+          `Combina en una sola lista los nombres de ${codeTag(`${table.name}.${l1.name}`)} y ${codeTag(`${t2.name}.${l2.name}`)} usando ${codeTag('UNION')}.`,
+          `Combine ${codeTag(`${table.name}.${l1.name}`)} and ${codeTag(`${t2.name}.${l2.name}`)} into a single list using ${codeTag('UNION')}.`
+        ),
+        hint: tr(
+          `Une dos consultas <code>SELECT</code> con el mismo número de columnas mediante <code>UNION</code>.`,
+          `Combine two <code>SELECT</code> queries with the same number of columns using <code>UNION</code>.`
+        ),
+        solution: `SELECT ${quoteIdent(l1.name)} AS ${tr('nombre', 'name')} FROM ${qt}\nUNION\nSELECT ${quoteIdent(l2.name)} AS ${tr('nombre', 'name')} FROM ${quoteIdent(t2.name)};`,
         checkType: 'result_unordered',
         ignoreAliases: true,
         requireKeywords: ['UNION'],
@@ -1787,8 +2500,14 @@ function buildTopicSetOps(db, tables, primaryTable, rng) {
     if (p25 !== null && p75 !== null && p25 < p75) {
       const tExtremes = verifySelectTask(db, {
         id: 'set-t2',
-        text: `Usando ${codeTag('UNION')}, obtén el ${codeTag(labelCol.name)} de las filas de ${codeTag(table.name)} cuyo ${codeTag(numCol.name)} sea menor o igual a ${codeTag(formatNum(p25))} junto con las que tengan ${codeTag(numCol.name)} mayor o igual a ${codeTag(formatNum(p75))}.`,
-        hint: `Escribe dos consultas <code>SELECT ${escHtml(labelCol.name)} FROM ${escHtml(table.name)} WHERE ...</code> separadas por <code>UNION</code>.`,
+        text: tr(
+          `Usando ${codeTag('UNION')}, obtén el ${codeTag(labelCol.name)} de las filas de ${codeTag(table.name)} cuyo ${codeTag(numCol.name)} sea menor o igual a ${codeTag(formatNum(p25))} junto con las que tengan ${codeTag(numCol.name)} mayor o igual a ${codeTag(formatNum(p75))}.`,
+          `Using ${codeTag('UNION')}, retrieve ${codeTag(labelCol.name)} for rows in ${codeTag(table.name)} where ${codeTag(numCol.name)} is less than or equal to ${codeTag(formatNum(p25))} together with those greater than or equal to ${codeTag(formatNum(p75))}.`
+        ),
+        hint: tr(
+          `Escribe dos consultas <code>SELECT ${escHtml(labelCol.name)} FROM ${escHtml(table.name)} WHERE ...</code> separadas por <code>UNION</code>.`,
+          `Write two <code>SELECT ${escHtml(labelCol.name)} FROM ${escHtml(table.name)} WHERE ...</code> queries separated by <code>UNION</code>.`
+        ),
         solution: `SELECT ${ql} FROM ${qt} WHERE ${qn} <= ${formatNum(p25)}\nUNION\nSELECT ${ql} FROM ${qt} WHERE ${qn} >= ${formatNum(p75)};`,
         checkType: 'result_unordered',
         requireKeywords: ['UNION'],
@@ -1799,8 +2518,14 @@ function buildTopicSetOps(db, tables, primaryTable, rng) {
     if (median !== null) {
       const tExcept = verifySelectTask(db, {
         id: 'set-t3',
-        text: `Usando ${codeTag('EXCEPT')}, obtén todos los ${codeTag(labelCol.name)} de ${codeTag(table.name)} <strong>excepto</strong> aquellos cuyo ${codeTag(numCol.name)} sea mayor que ${codeTag(formatNum(median))}.`,
-        hint: `Resta el segundo conjunto del primero: <code>SELECT ... EXCEPT SELECT ... WHERE ${escHtml(numCol.name)} > ${formatNum(median)};</code>`,
+        text: tr(
+          `Usando ${codeTag('EXCEPT')}, obtén todos los ${codeTag(labelCol.name)} de ${codeTag(table.name)} <strong>excepto</strong> aquellos cuyo ${codeTag(numCol.name)} sea mayor que ${codeTag(formatNum(median))}.`,
+          `Using ${codeTag('EXCEPT')}, retrieve all ${codeTag(labelCol.name)} values from ${codeTag(table.name)} <strong>except</strong> those whose ${codeTag(numCol.name)} is greater than ${codeTag(formatNum(median))}.`
+        ),
+        hint: tr(
+          `Resta el segundo conjunto del primero: <code>SELECT ... EXCEPT SELECT ... WHERE ${escHtml(numCol.name)} > ${formatNum(median)};</code>`,
+          `Subtract the second set from the first: <code>SELECT ... EXCEPT SELECT ... WHERE ${escHtml(numCol.name)} > ${formatNum(median)};</code>`
+        ),
         solution: `SELECT ${ql} FROM ${qt}\nEXCEPT\nSELECT ${ql} FROM ${qt} WHERE ${qn} > ${formatNum(median)};`,
         checkType: 'result_unordered',
         requireKeywords: ['EXCEPT'],
@@ -1812,13 +2537,28 @@ function buildTopicSetOps(db, tables, primaryTable, rng) {
   return {
     id: 'topic-sets',
     number: 'E2',
-    shortTitle: 'UNION, INTERSECT y EXCEPT',
-    title: 'Tema Avanzado 2: Operaciones de conjuntos',
+    shortTitle: tr('UNION, INTERSECT y EXCEPT', 'UNION, INTERSECT & EXCEPT'),
+    title: tr('Tema Avanzado 2: Operaciones de conjuntos', 'Intermediate Topic 2: Set Operations'),
     category: 'advanced',
     mode: 'select',
     focusTables,
     defaultQuery: `SELECT ${quoteIdent(labelCol.name)} FROM ${qt};`,
-    theoryHtml: `
+    theoryHtml: isEn()
+      ? `
+      <p>Set operators combine the results of two or more <code>SELECT</code> queries that return the same number of columns:</p>
+      <ul>
+        <li><code>UNION</code>: combines both result sets while removing duplicates (<code>UNION ALL</code> keeps duplicates).</li>
+        <li><code>INTERSECT</code>: returns only rows present in both result sets.</li>
+        <li><code>EXCEPT</code>: returns rows from the first query that do not appear in the second.</li>
+      </ul>
+      <div class="syntax-box">
+        <div class="syntax-label">UNION example</div>
+        <pre><code>SELECT ${escHtml(labelCol.name)} FROM ${escHtml(table.name)} WHERE ...
+UNION
+SELECT ${escHtml(labelCol.name)} FROM ${escHtml(table.name)} WHERE ...;</code></pre>
+      </div>
+    `
+      : `
       <p>Los operadores de conjuntos combinan los resultados de dos o más consultas <code>SELECT</code> que devuelvan el mismo número de columnas:</p>
       <ul>
         <li><code>UNION</code>: combina ambos resultados eliminando duplicados (<code>UNION ALL</code> conserva duplicados).</li>

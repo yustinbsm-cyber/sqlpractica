@@ -4,7 +4,9 @@ export const DEMO_DATABASES = {
   tienda: {
     id: 'tienda',
     name: 'Tienda Online (Demo)',
+    nameEn: 'Online Store (Demo)',
     description: 'E-commerce con categorías, productos, clientes, pedidos y detalles. Incluye relaciones FK, precios, fechas y valores NULL.',
+    descriptionEn: 'E-commerce database with categories, products, customers, orders, and order items. Includes FK relationships, prices, dates, and NULL values.',
     icon: 'shopping-bag',
     sql: `
 CREATE TABLE categorias (
@@ -120,7 +122,9 @@ INSERT INTO detalle_pedidos VALUES
   academia: {
     id: 'academia',
     name: 'Academia Universitaria (Demo)',
+    nameEn: 'University Academy (Demo)',
     description: 'Departamentos, profesores, cursos, estudiantes e inscripciones con calificaciones, créditos y becas.',
+    descriptionEn: 'Departments, professors, courses, students, and enrollments with grades, credits, and scholarships.',
     icon: 'graduation-cap',
     sql: `
 CREATE TABLE departamentos (
@@ -225,7 +229,9 @@ INSERT INTO inscripciones VALUES
   clinica: {
     id: 'clinica',
     name: 'Clínica Médica (Demo)',
+    nameEn: 'Medical Clinic (Demo)',
     description: 'Especialidades, médicos, pacientes, citas y tratamientos. Ideal para practicar JOINs, fechas, costos y valores NULL.',
+    descriptionEn: 'Specialties, doctors, patients, appointments, and treatments. Great for practicing JOINs, dates, costs, and NULL values.',
     icon: 'heart-pulse',
     sql: `
 CREATE TABLE especialidades (

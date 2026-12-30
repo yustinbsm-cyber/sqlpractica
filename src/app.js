@@ -14,12 +14,23 @@ import {
   evaluateDmlTask,
   runPlaygroundQuery,
 } from './validator.js';
+import {
+  initLang,
+  isEn,
+  toggleLang,
+  t,
+  fmtCount,
+  fmtProgress,
+  fmtCompleted,
+  fmtShowingRows,
+} from './i18n.js';
 
 const state = {
   db: null,
   playgroundDb: null,
   snapshot: null,
   schema: null,
+  activeDemoId: null,
   lessons: [],
   seed: 1,
   currentView: 'lesson', // 'lesson' | 'playground'
@@ -52,6 +63,8 @@ const els = {
   openUploadBtn: document.getElementById('openUploadBtn'),
   regenExercisesBtn: document.getElementById('regenExercisesBtn'),
   openPlaygroundBtn: document.getElementById('openPlaygroundBtn'),
+  langToggleBtn: document.getElementById('langToggleBtn'),
+  langToggleLabel: document.getElementById('langToggleLabel'),
   themeToggleBtn: document.getElementById('themeToggleBtn'),
   themeToggleLabel: document.getElementById('themeToggleLabel'),
   resetProgressBtn: document.getElementById('resetProgressBtn'),
@@ -69,6 +82,21 @@ function escHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function getDemoTitle(demo) {
+  return isEn() && demo.nameEn ? demo.nameEn : demo.name;
+}
+
+function getDemoDesc(demo) {
+  return isEn() && demo.descriptionEn ? demo.descriptionEn : demo.description;
+}
+
+function getActiveDbDisplayName() {
+  if (state.activeDemoId && DEMO_DATABASES[state.activeDemoId]) {
+    return getDemoTitle(DEMO_DATABASES[state.activeDemoId]);
+  }
+  return state.schema?.dbName || t('loading');
 }
 
 function progressStorageKey() {
@@ -92,12 +120,17 @@ function saveProgress() {
   }
 }
 
+function updateThemeButtonLabel() {
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  if (els.themeToggleLabel) {
+    els.themeToggleLabel.textContent = current === 'dark' ? t('themeLight') : t('themeDark');
+  }
+}
+
 function initTheme() {
   const saved = localStorage.getItem('sqlpractica_theme') || 'light';
   document.documentElement.setAttribute('data-theme', saved);
-  if (els.themeToggleLabel) {
-    els.themeToggleLabel.textContent = saved === 'dark' ? 'Claro' : 'Oscuro';
-  }
+  updateThemeButtonLabel();
 }
 
 function toggleTheme() {
@@ -105,9 +138,86 @@ function toggleTheme() {
   const next = current === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
   localStorage.setItem('sqlpractica_theme', next);
-  if (els.themeToggleLabel) {
-    els.themeToggleLabel.textContent = next === 'dark' ? 'Claro' : 'Oscuro';
+  updateThemeButtonLabel();
+}
+
+function applyStaticTranslations() {
+  document.title = t('pageTitle');
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+
+  if (els.brandBtn) els.brandBtn.title = t('brandTitle');
+  if (els.lessonsMenuBtn) els.lessonsMenuBtn.title = t('navLessonsTitle');
+  if (els.openUploadBtn) els.openUploadBtn.title = t('navDbTitle');
+  if (els.openPlaygroundBtn) els.openPlaygroundBtn.title = t('navConsoleTitle');
+  if (els.themeToggleBtn) {
+    els.themeToggleBtn.title = t('navThemeTitle');
+    els.themeToggleBtn.setAttribute('aria-label', t('navThemeTitle'));
   }
+  if (els.langToggleBtn) {
+    els.langToggleBtn.title = t('navLangTitle');
+  }
+  if (els.langToggleLabel) {
+    els.langToggleLabel.textContent = t('navLangLabel');
+  }
+  if (els.regenExercisesBtn) els.regenExercisesBtn.title = t('newVariantsTitle');
+  if (els.closeUploadModalBtn) els.closeUploadModalBtn.setAttribute('aria-label', t('close'));
+
+  updateThemeButtonLabel();
+  if (els.activeDbName) {
+    els.activeDbName.textContent = getActiveDbDisplayName();
+  }
+}
+
+function handleLanguageToggle() {
+  const prevSql = document.getElementById('sqlEditor')?.value;
+  const prevPgSql = document.getElementById('pgEditor')?.value;
+  const prevTaskId = state.activeTaskId;
+  const prevShowHint = state.showHint;
+  const prevShowSolution = state.showSolution;
+  const prevTab = state.activeTableTab;
+
+  toggleLang();
+  applyStaticTranslations();
+  renderDemoCards();
+
+  if (!state.db || !state.schema) return;
+
+  state.schema.displayName = getActiveDbDisplayName();
+  state.lessons = generateCurriculum(state.db, state.schema, state.seed);
+  renderSidebar();
+
+  if (state.currentView === 'playground') {
+    if (typeof prevPgSql === 'string') state.playgroundSql = prevPgSql;
+    openPlayground();
+    return;
+  }
+
+  const lesson = getCurrentLesson();
+  if (!lesson) return;
+
+  state.activeTaskId = prevTaskId || lesson.tasks[0]?.id || null;
+  state.showHint = prevShowHint;
+  state.showSolution = prevShowSolution;
+  state.activeTableTab = prevTab;
+
+  if (lesson.isOverview) {
+    renderOverviewLesson(lesson);
+  } else {
+    renderExerciseLesson(lesson);
+    const editor = document.getElementById('sqlEditor');
+    if (editor && typeof prevSql === 'string') {
+      editor.value = prevSql;
+    }
+    if (lesson.mode === 'select' && editor) {
+      executeCurrentLessonQuery(editor.value, false);
+    } else {
+      renderTablePreview();
+      renderStatusBanner();
+    }
+  }
+  renderSheetFooter();
 }
 
 function setLessonsMenuOpen(open) {
@@ -121,7 +231,7 @@ function toggleLessonsMenu() {
   setLessonsMenuOpen(Boolean(isHidden));
 }
 
-async function activateDatabase({ db, snapshot, name, warnings = [] }, seed = 1) {
+async function activateDatabase({ db, snapshot, name, warnings = [] }, seed = 1, demoId = null) {
   if (state.db) state.db.close();
   if (state.playgroundDb) state.playgroundDb.close();
 
@@ -130,11 +240,13 @@ async function activateDatabase({ db, snapshot, name, warnings = [] }, seed = 1)
   state.playgroundDb = await cloneDatabase(snapshot);
   state.warnings = warnings;
   state.seed = seed;
+  state.activeDemoId = demoId;
   state.schema = analyzeDatabase(db, name);
+  state.schema.displayName = getActiveDbDisplayName();
   state.lessons = generateCurriculum(db, state.schema, seed);
   loadProgress();
 
-  els.activeDbName.textContent = name;
+  els.activeDbName.textContent = getActiveDbDisplayName();
   state.currentView = 'lesson';
   state.currentLessonId = 'lesson-0';
   state.lastValidTable = null;
@@ -165,7 +277,7 @@ function getNextLesson(currentId) {
 
 function getLessonCompletion(lesson) {
   const total = lesson.tasks.length;
-  const done = lesson.tasks.filter((t) => state.completedTasks.has(t.id)).length;
+  const done = lesson.tasks.filter((tItem) => state.completedTasks.has(tItem.id)).length;
   return { done, total, isComplete: total > 0 && done === total };
 }
 
@@ -174,10 +286,10 @@ function updateGlobalProgress() {
   let done = 0;
   for (const lesson of state.lessons) {
     total += lesson.tasks.length;
-    done += lesson.tasks.filter((t) => state.completedTasks.has(t.id)).length;
+    done += lesson.tasks.filter((tItem) => state.completedTasks.has(tItem.id)).length;
   }
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-  els.progressText.textContent = `${done} / ${total} tareas (${pct}%)`;
+  els.progressText.textContent = fmtProgress(done, total, pct);
   els.progressFill.style.width = `${pct}%`;
   if (els.navProgressChip) {
     els.navProgressChip.textContent = `${done}/${total}`;
@@ -212,8 +324,8 @@ function renderSidebar() {
   };
 
   els.sidebarNav.innerHTML =
-    renderGroup('Plan de Lecciones', coreLessons) +
-    renderGroup('Temas Intermedios', advLessons);
+    renderGroup(t('coreLessons'), coreLessons) +
+    renderGroup(t('advancedTopics'), advLessons);
 
   els.sidebarNav.querySelectorAll('[data-lesson-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -230,9 +342,9 @@ function renderSheetFooter() {
   if (state.currentView === 'playground') {
     els.sheetFooter.innerHTML = `
       <div class="footer-nav-links">
-        <button class="footer-nav-btn" type="button" id="footerBackLessons">← Volver a las lecciones</button>
+        <button class="footer-nav-btn" type="button" id="footerBackLessons">${escHtml(t('backToLessons'))}</button>
       </div>
-      <span>Modo sandbox temporal</span>
+      <span>${escHtml(t('tempSandbox'))}</span>
     `;
     document.getElementById('footerBackLessons')?.addEventListener('click', () => {
       selectLesson(state.currentLessonId || 'lesson-0');
@@ -264,8 +376,8 @@ function renderSheetFooter() {
     <div class="footer-nav-links">${navParts.join('')}</div>
     ${
       !lesson.isOverview
-        ? `<button class="link-btn link-btn-muted" type="button" id="footerRegenBtn" title="Generar nuevas variantes de ejercicios">↻ Nuevas variantes</button>`
-        : `<span>Base de datos: <strong>${escHtml(state.schema?.dbName || '')}</strong></span>`
+        ? `<button class="link-btn link-btn-muted" type="button" id="footerRegenBtn" title="${escHtml(t('newVariantsTitle'))}">${escHtml(t('footerNewVariants'))}</button>`
+        : `<span>${escHtml(t('databaseLabel'))} <strong>${escHtml(getActiveDbDisplayName())}</strong></span>`
     }
   `;
 
@@ -297,7 +409,7 @@ function selectLesson(lessonId) {
   const lesson = getCurrentLesson();
   if (!lesson) return;
 
-  const firstPending = lesson.tasks.find((t) => !state.completedTasks.has(t.id));
+  const firstPending = lesson.tasks.find((tItem) => !state.completedTasks.has(tItem.id));
   state.activeTaskId = firstPending ? firstPending.id : lesson.tasks[0]?.id || null;
   state.liveMode = lesson.mode === 'select';
 
@@ -320,21 +432,21 @@ function selectLesson(lessonId) {
 function renderOverviewLesson(lesson) {
   const schema = state.schema;
   const warningsHtml = state.warnings.length
-    ? `<div class="upload-warnings"><strong>Avisos de importación:</strong><ul>${state.warnings
+    ? `<div class="upload-warnings"><strong>${escHtml(t('importWarnings'))}</strong><ul>${state.warnings
         .map((w) => `<li>${escHtml(w)}</li>`)
         .join('')}</ul></div>`
     : '';
 
   const relsHtml = schema.relationships.length
     ? `<section class="lesson-section">
-        <h2 class="section-heading">Relaciones detectadas entre tablas</h2>
+        <h2 class="section-heading">${escHtml(t('detectedRels'))}</h2>
         <div class="rel-list">
           ${schema.relationships
             .map(
               (r) =>
                 `<span class="rel-pill">${escHtml(r.childTable)}.<strong>${escHtml(r.childCol)}</strong> → ${escHtml(
                   r.parentTable
-                )}.<strong>${escHtml(r.parentCol)}</strong> ${r.explicit ? '' : '<em>(inferida)</em>'}</span>`
+                )}.<strong>${escHtml(r.parentCol)}</strong> ${r.explicit ? '' : `<em>${escHtml(t('inferred'))}</em>`}</span>`
             )
             .join('')}
         </div>
@@ -343,14 +455,14 @@ function renderOverviewLesson(lesson) {
 
   const tableCardsHtml = schema.tables
     .map(
-      (t) => `
+      (tbl) => `
       <div class="schema-table-card">
         <div class="schema-table-head">
-          <span class="schema-table-name">${escHtml(t.name)}</span>
-          <span class="schema-table-rows">${t.rowCount.toLocaleString('es-ES')} fila${t.rowCount === 1 ? '' : 's'}</span>
+          <span class="schema-table-name">${escHtml(tbl.name)}</span>
+          <span class="schema-table-rows">${fmtCount(tbl.rowCount, 'fila', 'filas', 'row', 'rows')}</span>
         </div>
         <ul class="schema-cols-list">
-          ${t.columns
+          ${tbl.columns
             .map(
               (c) => `
             <li>
@@ -371,17 +483,17 @@ function renderOverviewLesson(lesson) {
 
   const demoSwitchHtml = `
     <section>
-      <h2 class="section-heading">Bases de datos listas para practicar</h2>
+      <h2 class="section-heading">${escHtml(t('readyDemos'))}</h2>
       <div class="demo-cards">
         ${Object.values(DEMO_DATABASES)
           .map((demo) => {
-            const isActive = state.schema.dbName === demo.name;
+            const isActive = state.activeDemoId === demo.id || state.schema.dbName === demo.name;
             return `
               <button class="demo-card ${isActive ? 'is-active' : ''}" type="button" data-overview-demo="${demo.id}">
-                <div class="demo-card-title">${escHtml(demo.name)} ${
-                  isActive ? '<span class="badge badge-green" style="margin-left:6px;">Activa</span>' : ''
+                <div class="demo-card-title">${escHtml(getDemoTitle(demo))} ${
+                  isActive ? `<span class="badge badge-green" style="margin-left:6px;">${escHtml(t('activeBadge'))}</span>` : ''
                 }</div>
-                <div class="demo-card-desc">${escHtml(demo.description)}</div>
+                <div class="demo-card-desc">${escHtml(getDemoDesc(demo))}</div>
               </button>
             `;
           })
@@ -394,20 +506,20 @@ function renderOverviewLesson(lesson) {
     <section class="lesson-section">
       <div class="lesson-header-row">
         <h1 class="lesson-title">${escHtml(lesson.title)}</h1>
-        <span class="badge badge-blue">${schema.totalTables} tablas · ${schema.totalRows.toLocaleString('es-ES')} filas</span>
+        <span class="badge badge-blue">${fmtCount(schema.totalTables, 'tabla', 'tablas', 'table', 'tables')} · ${fmtCount(schema.totalRows, 'fila', 'filas', 'row', 'rows')}</span>
       </div>
       <div class="theory-body">${lesson.theoryHtml}</div>
       ${warningsHtml}
       <div class="overview-actions">
-        <button class="btn btn-success" type="button" id="startLesson1Btn">Comenzar Lección 1: Consultas SELECT ›</button>
-        <button class="btn" type="button" id="overviewUploadBtn">Subir mi propia base de datos</button>
+        <button class="btn btn-success" type="button" id="startLesson1Btn">${escHtml(t('startLesson1'))}</button>
+        <button class="btn" type="button" id="overviewUploadBtn">${escHtml(t('uploadMyDb'))}</button>
       </div>
     </section>
 
     ${relsHtml}
 
     <section>
-      <h2 class="section-heading">Tablas y columnas detectadas</h2>
+      <h2 class="section-heading">${escHtml(t('detectedTables'))}</h2>
       <div class="schema-grid">${tableCardsHtml}</div>
     </section>
 
@@ -421,7 +533,7 @@ function renderOverviewLesson(lesson) {
       const demo = DEMO_DATABASES[btn.dataset.overviewDemo];
       if (!demo) return;
       const loaded = await loadDatabaseFromSqlText(demo.sql, demo.name);
-      await activateDatabase(loaded, 1);
+      await activateDatabase(loaded, 1, demo.id);
     });
   });
 }
@@ -431,10 +543,10 @@ function renderExerciseLesson(lesson) {
   const { done, total, isComplete } = getLessonCompletion(lesson);
 
   const tabsHtml = [
-    `<button class="table-tab ${state.activeTableTab === '_result' ? 'active' : ''}" type="button" data-tab="_result">Resultado</button>`,
+    `<button class="table-tab ${state.activeTableTab === '_result' ? 'active' : ''}" type="button" data-tab="_result">${escHtml(t('resultTab'))}</button>`,
     ...lesson.focusTables.map(
       (tName) =>
-        `<button class="table-tab ${state.activeTableTab === tName ? 'active' : ''}" type="button" data-tab="${escHtml(tName)}">Tabla: ${escHtml(tName)}</button>`
+        `<button class="table-tab ${state.activeTableTab === tName ? 'active' : ''}" type="button" data-tab="${escHtml(tName)}">${escHtml(t('tableTabPrefix'))} ${escHtml(tName)}</button>`
     ),
   ].join('');
 
@@ -450,10 +562,10 @@ function renderExerciseLesson(lesson) {
 
   const modeBadge =
     lesson.mode === 'dml'
-      ? '<span class="badge badge-warn">Modo Sandbox · ejecución manual</span>'
+      ? `<span class="badge badge-warn">${escHtml(t('sandboxManualBadge'))}</span>`
       : lesson.adaptedBadge
       ? `<span class="badge badge-warn">${escHtml(lesson.adaptedBadge)}</span>`
-      : `<span class="badge ${isComplete ? 'badge-green' : 'badge-blue'}" id="lessonHeaderBadge">${done}/${total} completadas</span>`;
+      : `<span class="badge ${isComplete ? 'badge-green' : 'badge-blue'}" id="lessonHeaderBadge">${escHtml(fmtCompleted(done, total))}</span>`;
 
   els.mainContent.innerHTML = `
     <section class="lesson-section">
@@ -464,9 +576,9 @@ function renderExerciseLesson(lesson) {
       <div class="theory-body">${lesson.theoryHtml}</div>
     </section>
 
-    <section class="exercise-box" aria-label="Ejercicio interactivo">
+    <section class="exercise-box" aria-label="${escHtml(t('exerciseHeading', { n: lesson.number }))}">
       <div class="exercise-top-bar">
-        <h2 class="exercise-heading">Ejercicio ${escHtml(lesson.number)} — Practica en vivo</h2>
+        <h2 class="exercise-heading">${escHtml(t('exerciseHeading', { n: lesson.number }))}</h2>
         <span class="table-meta" id="tableMeta"></span>
       </div>
 
@@ -476,13 +588,13 @@ function renderExerciseLesson(lesson) {
             <div class="table-tabs" id="tableTabs">${tabsHtml}</div>
           </div>
           <div class="datatable-wrap" id="datatableWrap">
-            <div class="table-empty-state">Ejecuta una consulta para ver los resultados aquí.</div>
+            <div class="table-empty-state">${escHtml(t('runToSeeResults'))}</div>
           </div>
           <div id="statusBannerWrap"></div>
 
           <div class="editor-block">
             <div class="editor-container">
-              <textarea class="sql-textarea" id="sqlEditor" spellcheck="false" aria-label="Editor de consultas SQL" placeholder="Escribe tu consulta SQL aquí...">${escHtml(
+              <textarea class="sql-textarea" id="sqlEditor" spellcheck="false" aria-label="${escHtml(t('editorAria'))}" placeholder="${escHtml(t('editorPlaceholder'))}">${escHtml(
                 lesson.defaultQuery || ''
               )}</textarea>
             </div>
@@ -490,25 +602,25 @@ function renderExerciseLesson(lesson) {
               <div class="editor-controls-left">
                 ${
                   lesson.mode === 'select'
-                    ? `<label class="toggle-live"><input type="checkbox" id="liveToggle" ${state.liveMode ? 'checked' : ''} /> Evaluar al escribir</label>`
-                    : `<span class="table-meta">Ctrl+Enter para ejecutar</span>`
+                    ? `<label class="toggle-live"><input type="checkbox" id="liveToggle" ${state.liveMode ? 'checked' : ''} /> ${escHtml(t('liveEval'))}</label>`
+                    : `<span class="table-meta">${escHtml(t('ctrlEnterHint'))}</span>`
                 }
               </div>
               <div class="editor-controls-right">
-                <button class="link-btn link-btn-muted" type="button" id="resetQueryBtn">Reiniciar</button>
-                <button class="btn btn-primary btn-sm" type="button" id="runQueryBtn">Ejecutar</button>
+                <button class="link-btn link-btn-muted" type="button" id="resetQueryBtn">${escHtml(t('reset'))}</button>
+                <button class="btn btn-primary btn-sm" type="button" id="runQueryBtn">${escHtml(t('run'))}</button>
               </div>
             </div>
             <div class="schema-chips">
-              <span class="chip-label">Insertar:</span>
+              <span class="chip-label">${escHtml(t('insertLabel'))}</span>
               ${chipsParts.join('')}
             </div>
           </div>
         </div>
 
-        <aside class="tasks-panel" aria-label="Tareas de la lección">
+        <aside class="tasks-panel" aria-label="${escHtml(t('tasksAria'))}">
           <div class="tasks-header">
-            <h3>Tareas</h3>
+            <h3>${escHtml(t('tasksTitle'))}</h3>
             <span class="badge ${isComplete ? 'badge-green' : 'badge-blue'}" id="tasksCountBadge">${done}/${total}</span>
           </div>
           <ol class="tasks-list" id="tasksList"></ol>
@@ -516,9 +628,9 @@ function renderExerciseLesson(lesson) {
           ${
             nextLesson
               ? `<button class="continue-bar ${isComplete ? 'ready' : ''}" type="button" id="nextLessonBtn">
-                  ${isComplete ? 'Continuar ›' : 'Completar tareas arriba ›'}
+                  ${escHtml(isComplete ? t('continueBtn', { title: nextLesson.shortTitle }) : t('skipBtn', { title: nextLesson.shortTitle }))}
                 </button>`
-              : `<button class="continue-bar ready" type="button" id="finishAllBtn">Ir a Consola Libre SQL ›</button>`
+              : `<button class="continue-bar ready" type="button" id="finishAllBtn">${escHtml(t('finishAllBtn'))}</button>`
           }
         </aside>
       </div>
@@ -640,7 +752,7 @@ async function executeCurrentLessonQuery(sql, isManualSubmit) {
 
     if (newlyCompleted) {
       saveProgress();
-      const nextPending = lesson.tasks.find((t) => !state.completedTasks.has(t.id));
+      const nextPending = lesson.tasks.find((tItem) => !state.completedTasks.has(tItem.id));
       if (nextPending) {
         state.activeTaskId = nextPending.id;
         state.showHint = false;
@@ -654,7 +766,7 @@ async function executeCurrentLessonQuery(sql, isManualSubmit) {
     renderTasksPanel(lesson);
   } else if (lesson.mode === 'dml') {
     if (!isManualSubmit) return;
-    const activeTask = lesson.tasks.find((t) => t.id === state.activeTaskId) || lesson.tasks[0];
+    const activeTask = lesson.tasks.find((tItem) => tItem.id === state.activeTaskId) || lesson.tasks[0];
     if (!activeTask) return;
 
     const evalRes = await evaluateDmlTask(state.snapshot, sql, activeTask);
@@ -673,7 +785,7 @@ async function executeCurrentLessonQuery(sql, isManualSubmit) {
     if (evalRes.passed && !state.completedTasks.has(activeTask.id)) {
       state.completedTasks.add(activeTask.id);
       saveProgress();
-      const nextPending = lesson.tasks.find((t) => !state.completedTasks.has(t.id));
+      const nextPending = lesson.tasks.find((tItem) => !state.completedTasks.has(tItem.id));
       if (nextPending) {
         state.activeTaskId = nextPending.id;
         state.showHint = false;
@@ -699,12 +811,12 @@ function renderTablePreview() {
       const res = state.db.exec(`SELECT * FROM ${quoteIdent(tName)} LIMIT 200;`);
       const total = state.schema.tableMap.get(tName)?.rowCount ?? 0;
       if (!res.length) {
-        meta.textContent = `${total} filas`;
-        wrap.innerHTML = '<div class="table-empty-state">La tabla está vacía.</div>';
+        meta.textContent = fmtCount(total, 'fila', 'filas', 'row', 'rows');
+        wrap.innerHTML = `<div class="table-empty-state">${escHtml(t('emptyTable'))}</div>`;
         return;
       }
       const { columns, values } = res[0];
-      meta.textContent = `${values.length < total ? `Mostrando ${values.length} de ` : ''}${total} filas`;
+      meta.textContent = fmtShowingRows(values.length, total);
       wrap.innerHTML = buildHtmlTable(columns, values);
     } catch (err) {
       wrap.innerHTML = `<div class="table-empty-state">${escHtml(err.message)}</div>`;
@@ -715,24 +827,24 @@ function renderTablePreview() {
   const res = state.lastResult;
   if (!res) {
     meta.textContent = '';
-    wrap.innerHTML = '<div class="table-empty-state">Escribe tu consulta SQL y ejecútala para ver los resultados.</div>';
+    wrap.innerHTML = `<div class="table-empty-state">${escHtml(t('writeAndRun'))}</div>`;
     return;
   }
 
   if (!res.ok) {
     if (state.lastValidTable) {
-      meta.textContent = 'Error SQL · vista previa anterior';
+      meta.textContent = t('sqlErrorPrev');
       wrap.innerHTML = buildHtmlTable(state.lastValidTable.columns, state.lastValidTable.values.slice(0, 200));
     } else {
-      meta.textContent = 'Error SQL';
-      wrap.innerHTML = '<div class="table-empty-state">Revisa el mensaje de error debajo de la tabla.</div>';
+      meta.textContent = t('sqlErrorShort');
+      wrap.innerHTML = `<div class="table-empty-state">${escHtml(t('checkErrorBelow'))}</div>`;
     }
     return;
   }
 
-  meta.textContent = `${res.values.length} fila${res.values.length === 1 ? '' : 's'} · ${res.elapsedMs.toFixed(1)} ms`;
+  meta.textContent = `${fmtCount(res.values.length, 'fila', 'filas', 'row', 'rows')} · ${res.elapsedMs.toFixed(1)} ms`;
   if (res.columns.length === 0) {
-    wrap.innerHTML = '<div class="table-empty-state">Sentencia ejecutada sin filas de salida.</div>';
+    wrap.innerHTML = `<div class="table-empty-state">${escHtml(t('noOutputRows'))}</div>`;
     return;
   }
 
@@ -740,7 +852,7 @@ function renderTablePreview() {
   wrap.innerHTML =
     buildHtmlTable(res.columns, res.values.slice(0, maxDisplay)) +
     (res.values.length > maxDisplay
-      ? `<div class="table-empty-state" style="padding:10px;">Mostrando las primeras ${maxDisplay} de ${res.values.length} filas.</div>`
+      ? `<div class="table-empty-state" style="padding:10px;">${escHtml(t('showingFirst', { max: maxDisplay, total: res.values.length }))}</div>`
       : '');
 }
 
@@ -759,7 +871,7 @@ function buildHtmlTable(columns, rows) {
               .join('')}</tr>`
         )
         .join('')}</tbody>`
-    : `<tbody><tr><td colspan="${columns.length}" class="table-empty-state">0 filas devueltas.</td></tr></tbody>`;
+    : `<tbody><tr><td colspan="${columns.length}" class="table-empty-state">${escHtml(t('zeroRowsReturned'))}</td></tr></tbody>`;
   return `<table class="datatable">${thead}${tbody}</table>`;
 }
 
@@ -772,7 +884,7 @@ function renderStatusBanner() {
     return;
   }
   if (res.error) {
-    wrap.innerHTML = `<div class="status-banner error">Error SQL: ${escHtml(res.error)}</div>`;
+    wrap.innerHTML = `<div class="status-banner error">${escHtml(t('sqlErrorPrefix'))} ${escHtml(res.error)}</div>`;
     return;
   }
   if (res.activeFeedback) {
@@ -801,7 +913,7 @@ function renderTasksPanel(lesson) {
     badgeEl.className = `badge ${isComplete ? 'badge-green' : 'badge-blue'}`;
   }
   if (headerBadgeEl) {
-    headerBadgeEl.textContent = `${done}/${total} completadas`;
+    headerBadgeEl.textContent = fmtCompleted(done, total);
     headerBadgeEl.className = `badge ${isComplete ? 'badge-green' : 'badge-blue'}`;
   }
 
@@ -811,13 +923,13 @@ function renderTasksPanel(lesson) {
     if (nextLesson) {
       nextBtn.className = `continue-bar ${isComplete ? 'ready' : ''}`;
       nextBtn.textContent = isComplete
-        ? `Continuar: ${nextLesson.shortTitle} ›`
-        : `Saltar a ${nextLesson.shortTitle} ›`;
+        ? t('continueBtn', { title: nextLesson.shortTitle })
+        : t('skipBtn', { title: nextLesson.shortTitle });
     }
   }
 
   if (lesson.tasks.length === 0) {
-    listEl.innerHTML = '<li class="table-empty-state">No se pudieron generar tareas automáticas para esta lección con el esquema actual.</li>';
+    listEl.innerHTML = `<li class="table-empty-state">${escHtml(t('noAutoTasks'))}</li>`;
     helpersEl.innerHTML = '';
     return;
   }
@@ -848,21 +960,21 @@ function renderTasksPanel(lesson) {
     });
   });
 
-  const activeTask = lesson.tasks.find((t) => t.id === state.activeTaskId) || lesson.tasks[0];
+  const activeTask = lesson.tasks.find((tItem) => tItem.id === state.activeTaskId) || lesson.tasks[0];
   helpersEl.innerHTML = `
     <div class="helper-inline">
-      ¿Atascado?
-      <button class="link-btn" type="button" id="toggleHintBtn">${state.showHint ? 'Ocultar pista' : 'Ver pista'}</button>
+      ${escHtml(t('stuckPrompt'))}
+      <button class="link-btn" type="button" id="toggleHintBtn">${escHtml(state.showHint ? t('hideHint') : t('showHint'))}</button>
       ·
-      <button class="link-btn" type="button" id="toggleSolBtn">${state.showSolution ? 'Ocultar solución' : 'Ver solución'}</button>
+      <button class="link-btn" type="button" id="toggleSolBtn">${escHtml(state.showSolution ? t('hideSolution') : t('showSolution'))}</button>
     </div>
-    ${state.showHint ? `<div class="helper-box"><strong>Pista:</strong> ${activeTask.hint}</div>` : ''}
+    ${state.showHint ? `<div class="helper-box"><strong>${escHtml(t('hintLabel'))}</strong> ${activeTask.hint}</div>` : ''}
     ${
       state.showSolution
         ? `<div class="helper-box">
-             <strong>Solución:</strong>
+             <strong>${escHtml(t('solutionLabel'))}</strong>
              <pre><code>${escHtml(activeTask.solution)}</code></pre>
-             <button class="btn btn-sm btn-primary" type="button" id="applySolBtn">Cargar en editor</button>
+             <button class="btn btn-sm btn-primary" type="button" id="applySolBtn">${escHtml(t('loadInEditor'))}</button>
            </div>`
         : ''
     }
@@ -897,30 +1009,30 @@ function openPlayground() {
 
   const tableButtons = state.schema.tables
     .map(
-      (t) =>
-        `<button class="schema-chip table-chip" type="button" data-quick-table="${escHtml(t.name)}">${escHtml(t.name)} (${t.rowCount})</button>`
+      (tbl) =>
+        `<button class="schema-chip table-chip" type="button" data-quick-table="${escHtml(tbl.name)}">${escHtml(tbl.name)} (${tbl.rowCount})</button>`
     )
     .join('');
 
   els.mainContent.innerHTML = `
     <section class="lesson-section">
       <div class="lesson-header-row">
-        <h1 class="lesson-title">Consola Libre SQL</h1>
-        <span class="badge badge-blue">Sandbox · ${escHtml(state.schema.dbName)}</span>
+        <h1 class="lesson-title">${escHtml(t('pgTitle'))}</h1>
+        <span class="badge badge-blue">Sandbox · ${escHtml(getActiveDbDisplayName())}</span>
       </div>
       <div class="theory-body">
-        <p>Experimenta libremente con consultas <code>SELECT</code>, <code>JOIN</code>, <code>CTE (WITH)</code>, funciones de ventana o modificaciones <code>INSERT / UPDATE / DELETE</code> sobre una copia temporal de tu base de datos.</p>
+        <p>${t('pgIntro')}</p>
       </div>
     </section>
 
     <section class="playground-box">
       <div class="playground-panel">
         <div class="editor-controls-bar" style="border-top: none; border-bottom: 1px solid var(--border);">
-          <strong style="font-size: 0.85rem; color: var(--text-nav);">Consulta SQL</strong>
+          <strong style="font-size: 0.85rem; color: var(--text-nav);">${escHtml(t('pgQueryLabel'))}</strong>
           <div class="editor-controls-right">
-            <button class="link-btn link-btn-muted" type="button" id="pgResetDbBtn">Restaurar BD</button>
-            <button class="btn btn-sm" type="button" id="pgExportCsvBtn" disabled>Exportar CSV</button>
-            <button class="btn btn-primary btn-sm" type="button" id="pgRunBtn">Ejecutar (Ctrl+Enter)</button>
+            <button class="link-btn link-btn-muted" type="button" id="pgResetDbBtn">${escHtml(t('pgRestoreDb'))}</button>
+            <button class="btn btn-sm" type="button" id="pgExportCsvBtn" disabled>${escHtml(t('pgExportCsv'))}</button>
+            <button class="btn btn-primary btn-sm" type="button" id="pgRunBtn">${escHtml(t('runShortcut'))}</button>
           </div>
         </div>
         <div class="editor-container">
@@ -929,7 +1041,7 @@ function openPlayground() {
           )}</textarea>
         </div>
         <div class="schema-chips">
-          <span class="chip-label">Explorar tabla:</span>
+          <span class="chip-label">${escHtml(t('pgExploreTable'))}</span>
           ${tableButtons}
         </div>
         <div id="pgStatusWrap"></div>
@@ -937,11 +1049,11 @@ function openPlayground() {
 
       <div class="playground-panel">
         <div class="table-tabs-bar">
-          <strong style="font-size: 0.85rem; color: var(--text-nav);">Resultado</strong>
+          <strong style="font-size: 0.85rem; color: var(--text-nav);">${escHtml(t('pgResultLabel'))}</strong>
           <span class="table-meta" id="pgMeta"></span>
         </div>
         <div class="datatable-wrap" id="pgResultWrap" style="height: 360px;">
-          <div class="table-empty-state">Pulsa Ejecutar (o Ctrl+Enter) para correr tu consulta.</div>
+          <div class="table-empty-state">${escHtml(t('pgRunPrompt'))}</div>
         </div>
       </div>
     </section>
@@ -964,8 +1076,8 @@ function openPlayground() {
     const meta = document.getElementById('pgMeta');
 
     if (res.error) {
-      statusWrap.innerHTML = `<div class="status-banner error">Error SQL: ${escHtml(res.error)}</div>`;
-      meta.textContent = 'Error';
+      statusWrap.innerHTML = `<div class="status-banner error">${escHtml(t('sqlErrorPrefix'))} ${escHtml(res.error)}</div>`;
+      meta.textContent = t('pgErrorShort');
       pgExportCsvBtn.disabled = true;
       return;
     }
@@ -973,10 +1085,10 @@ function openPlayground() {
     statusWrap.innerHTML = res.message
       ? `<div class="status-banner success">✓ ${escHtml(res.message)}</div>`
       : '';
-    meta.textContent = `${res.values.length} filas · ${res.elapsedMs.toFixed(1)} ms`;
+    meta.textContent = `${fmtCount(res.values.length, 'fila', 'filas', 'row', 'rows')} · ${res.elapsedMs.toFixed(1)} ms`;
     resultWrap.innerHTML = res.columns.length
       ? buildHtmlTable(res.columns, res.values.slice(0, 500))
-      : '<div class="table-empty-state">Consulta completada sin filas de salida.</div>';
+      : `<div class="table-empty-state">${escHtml(t('pgNoRows'))}</div>`;
     pgExportCsvBtn.disabled = !(res.columns.length && res.values.length);
   };
 
@@ -992,7 +1104,7 @@ function openPlayground() {
     if (state.playgroundDb) state.playgroundDb.close();
     state.playgroundDb = await cloneDatabase(state.snapshot);
     document.getElementById('pgStatusWrap').innerHTML =
-      '<div class="status-banner success">✓ Copia temporal restaurada al estado original.</div>';
+      `<div class="status-banner success">${escHtml(t('pgRestored'))}</div>`;
   });
 
   pgExportCsvBtn.addEventListener('click', () => {
@@ -1011,7 +1123,7 @@ function openPlayground() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'resultado_sql.csv';
+    a.download = t('pgCsvFilename');
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -1044,8 +1156,8 @@ function renderDemoCards() {
     .map(
       (demo) => `
       <button class="demo-card" type="button" data-demo-id="${demo.id}">
-        <div class="demo-card-title">${escHtml(demo.name)}</div>
-        <div class="demo-card-desc">${escHtml(demo.description)}</div>
+        <div class="demo-card-title">${escHtml(getDemoTitle(demo))}</div>
+        <div class="demo-card-desc">${escHtml(getDemoDesc(demo))}</div>
       </button>
     `
     )
@@ -1055,10 +1167,10 @@ function renderDemoCards() {
     card.addEventListener('click', async () => {
       const demo = DEMO_DATABASES[card.dataset.demoId];
       if (!demo) return;
-      els.uploadFeedback.innerHTML = '<div class="callout-info">Cargando base de datos de demostración...</div>';
+      els.uploadFeedback.innerHTML = `<div class="callout-info">${escHtml(t('loadingDemo'))}</div>`;
       try {
         const loaded = await loadDatabaseFromSqlText(demo.sql, demo.name);
-        await activateDatabase(loaded, 1);
+        await activateDatabase(loaded, 1, demo.id);
         closeUploadModal();
       } catch (err) {
         els.uploadFeedback.innerHTML = `<div class="upload-error">${escHtml(err.message)}</div>`;
@@ -1069,10 +1181,10 @@ function renderDemoCards() {
 
 async function handleFilesUpload(files) {
   if (!files || !files.length) return;
-  els.uploadFeedback.innerHTML = '<div class="callout-info">Analizando tu base de datos y generando ejercicios personalizados...</div>';
+  els.uploadFeedback.innerHTML = `<div class="callout-info">${escHtml(t('analyzingUpload'))}</div>`;
   try {
     const loaded = await loadDatabaseFromFiles(files);
-    await activateDatabase(loaded, 1);
+    await activateDatabase(loaded, 1, null);
     closeUploadModal();
   } catch (err) {
     els.uploadFeedback.innerHTML = `<div class="upload-error">${escHtml(err.message)}</div>`;
@@ -1083,10 +1195,13 @@ async function handleFilesUpload(files) {
 // INICIALIZACIÓN
 // ---------------------------------------------------------------------------
 async function bootstrap() {
+  initLang();
   initTheme();
+  applyStaticTranslations();
   renderDemoCards();
 
   els.themeToggleBtn.addEventListener('click', toggleTheme);
+  els.langToggleBtn?.addEventListener('click', handleLanguageToggle);
   els.openUploadBtn.addEventListener('click', openUploadModal);
   els.closeUploadModalBtn.addEventListener('click', closeUploadModal);
   els.uploadModal.addEventListener('click', (e) => {
@@ -1172,9 +1287,9 @@ async function bootstrap() {
     await initSqlEngine();
     const defaultDemo = DEMO_DATABASES.tienda;
     const loaded = await loadDatabaseFromSqlText(defaultDemo.sql, defaultDemo.name);
-    await activateDatabase(loaded, 1);
+    await activateDatabase(loaded, 1, defaultDemo.id);
   } catch (err) {
-    els.mainContent.innerHTML = `<div class="lesson-section"><div class="upload-error">Error inicializando SQLite WASM: ${escHtml(err.message)}</div></div>`;
+    els.mainContent.innerHTML = `<div class="lesson-section"><div class="upload-error">${escHtml(t('initError'))} ${escHtml(err.message)}</div></div>`;
   }
 }
 

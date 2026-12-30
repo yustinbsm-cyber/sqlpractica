@@ -1,6 +1,8 @@
 // Cargador universal de bases de datos para sql.js (SQLite WASM)
 // Soporta: .sqlite / .db / .sqlite3, scripts .sql (SQLite, PostgreSQL, MySQL), y archivos .csv
 
+import { isEn } from './i18n.js';
+
 let sqlPromise = null;
 
 export async function initSqlEngine() {
@@ -93,7 +95,11 @@ export function normalizeSqlDump(rawSql) {
     if (/^ALTER\s+TABLE\s+[\s\S]*?\bOWNER\s+TO\b/i.test(stmt)) continue;
     if (/^ALTER\s+TABLE\s+ONLY\b/i.test(stmt)) {
       if (/\bADD\s+CONSTRAINT\b/i.test(stmt) || /\bALTER\s+COLUMN\b/i.test(stmt)) {
-        warnings.push(`Omitido ALTER TABLE específico de PostgreSQL: ${stmt.slice(0, 65)}...`);
+        warnings.push(
+          isEn()
+            ? `Skipped PostgreSQL-specific ALTER TABLE: ${stmt.slice(0, 65)}...`
+            : `Omitido ALTER TABLE específico de PostgreSQL: ${stmt.slice(0, 65)}...`
+        );
         continue;
       }
     }
@@ -336,7 +342,11 @@ function parseCsvAndInsert(db, tableName, csvText) {
 
   const rows = parseCsvRows(cleanText, delimiter).filter((r) => r.some((c) => c.trim() !== ''));
   if (rows.length < 2) {
-    throw new Error(`El archivo CSV para "${tableName}" necesita al menos cabecera y 1 fila de datos.`);
+    throw new Error(
+      isEn()
+        ? `The CSV file for "${tableName}" needs at least a header row and 1 data row.`
+        : `El archivo CSV para "${tableName}" necesita al menos cabecera y 1 fila de datos.`
+    );
   }
 
   const rawHeaders = rows[0];
@@ -475,8 +485,11 @@ export function sanitizeIdentifier(name) {
  * Retorna { db, snapshot: Uint8Array, name, warnings, sourceType }
  */
 export async function loadDatabaseFromFiles(files) {
+  const en = isEn();
   const fileList = Array.from(files || []);
-  if (fileList.length === 0) throw new Error('No se seleccionó ningún archivo.');
+  if (fileList.length === 0) {
+    throw new Error(en ? 'No file was selected.' : 'No se seleccionó ningún archivo.');
+  }
   const SQL = await initSqlEngine();
 
   const warnings = [];
@@ -493,14 +506,22 @@ export async function loadDatabaseFromFiles(files) {
       if (/CREATE\s+TABLE/i.test(text)) {
         return loadDatabaseFromSqlText(text, first.name);
       }
-      throw new Error('El archivo no tiene una cabecera válida de SQLite 3.');
+      throw new Error(
+        en
+          ? 'The file does not have a valid SQLite 3 header.'
+          : 'El archivo no tiene una cabecera válida de SQLite 3.'
+      );
     }
     const db = new SQL.Database(uint8);
     // Verificar que se puede leer
     const tablesRes = db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';");
     if (!tablesRes.length || !tablesRes[0].values.length) {
       db.close();
-      throw new Error('La base de datos SQLite no contiene ninguna tabla de usuario.');
+      throw new Error(
+        en
+          ? 'The SQLite database does not contain any user tables.'
+          : 'La base de datos SQLite no contiene ninguna tabla de usuario.'
+      );
     }
     return {
       db,
@@ -518,7 +539,7 @@ export async function loadDatabaseFromFiles(files) {
       const text = await file.text();
       parseCsvAndInsert(db, file.name, text);
     }
-    const label = fileList.length === 1 ? fileList[0].name : `${fileList.length} archivos CSV`;
+    const label = fileList.length === 1 ? fileList[0].name : en ? `${fileList.length} CSV files` : `${fileList.length} archivos CSV`;
     return {
       db,
       snapshot: db.export(),
@@ -532,12 +553,14 @@ export async function loadDatabaseFromFiles(files) {
   if (fileList.every((f) => ['sql', 'txt', 'ddl'].includes(f.name.split('.').pop().toLowerCase()))) {
     const texts = await Promise.all(fileList.map((f) => f.text()));
     const combined = texts.join('\n;\n');
-    const label = fileList.length === 1 ? fileList[0].name : `${fileList.length} scripts SQL`;
+    const label = fileList.length === 1 ? fileList[0].name : en ? `${fileList.length} SQL scripts` : `${fileList.length} scripts SQL`;
     return loadDatabaseFromSqlText(combined, label);
   }
 
   throw new Error(
-    'Formato no compatible. Sube un archivo SQLite (.db, .sqlite, .sqlite3), un script/dump .sql (SQLite, PostgreSQL o MySQL) o uno o más archivos .csv.'
+    en
+      ? 'Unsupported format. Upload a SQLite file (.db, .sqlite, .sqlite3), a .sql script/dump (SQLite, PostgreSQL, or MySQL), or one or more .csv files.'
+      : 'Formato no compatible. Sube un archivo SQLite (.db, .sqlite, .sqlite3), un script/dump .sql (SQLite, PostgreSQL o MySQL) o uno o más archivos .csv.'
   );
 }
 
@@ -560,7 +583,11 @@ export async function loadDatabaseFromSqlText(rawSql, name = 'base_datos.sql') {
     } catch (err) {
       failed++;
       if (warnings.length < 10) {
-        warnings.push(`Sentencia omitida (${err.message}): ${stmt.slice(0, 75)}${stmt.length > 75 ? '...' : ''}`);
+        warnings.push(
+          isEn()
+            ? `Skipped statement (${err.message}): ${stmt.slice(0, 75)}${stmt.length > 75 ? '...' : ''}`
+            : `Sentencia omitida (${err.message}): ${stmt.slice(0, 75)}${stmt.length > 75 ? '...' : ''}`
+        );
       }
     }
   }
@@ -570,13 +597,20 @@ export async function loadDatabaseFromSqlText(rawSql, name = 'base_datos.sql') {
   if (!tablesRes.length || !tablesRes[0].values.length) {
     db.close();
     throw new Error(
-      `No se pudo crear ninguna tabla a partir del archivo "${name}". ` +
-        (warnings[0] ? `Primer error: ${warnings[0]}` : 'Verifica que el archivo incluya sentencias CREATE TABLE e INSERT.')
+      isEn()
+        ? `Could not create any table from "${name}". ` +
+            (warnings[0] ? `First error: ${warnings[0]}` : 'Make sure the file contains CREATE TABLE and INSERT statements.')
+        : `No se pudo crear ninguna tabla a partir del archivo "${name}". ` +
+            (warnings[0] ? `Primer error: ${warnings[0]}` : 'Verifica que el archivo incluya sentencias CREATE TABLE e INSERT.')
     );
   }
 
   if (failed > 0) {
-    warnings.unshift(`Se ejecutaron ${executed} sentencias con éxito y se omitieron ${failed} sentencias incompatibles.`);
+    warnings.unshift(
+      isEn()
+        ? `Executed ${executed} statements successfully and skipped ${failed} incompatible statements.`
+        : `Se ejecutaron ${executed} sentencias con éxito y se omitieron ${failed} sentencias incompatibles.`
+    );
   }
 
   return {

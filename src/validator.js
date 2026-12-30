@@ -1,6 +1,7 @@
 // Motor de ejecución y validación inteligente de consultas SQL
 
 import { cloneDatabase } from './db-loader.js';
+import { isEn } from './i18n.js';
 
 function normalizeCell(val) {
   if (val === null || val === undefined) return '__NULL__';
@@ -31,12 +32,15 @@ function stripSqlComments(sql) {
 }
 
 function checkRequiredSyntax(userSql, task) {
+  const en = isEn();
   const clean = stripSqlComments(userSql).toUpperCase();
 
   if (task.requireSubquery) {
     const selectMatches = clean.match(/\bSELECT\b/g) || [];
     if (selectMatches.length < 2) {
-      return 'El resultado coincide, pero esta tarea requiere usar una subconsulta (un SELECT anidado dentro de otro).';
+      return en
+        ? 'The result matches, but this task requires using a subquery (a nested SELECT inside another).'
+        : 'El resultado coincide, pero esta tarea requiere usar una subconsulta (un SELECT anidado dentro de otro).';
     }
   }
 
@@ -44,7 +48,9 @@ function checkRequiredSyntax(userSql, task) {
     for (const kw of task.requireKeywords) {
       const pattern = new RegExp(`\\b${kw.replace(/\s+/g, '\\s+')}\\b`, 'i');
       if (!pattern.test(clean)) {
-        return `El resultado es parecido, pero asegúrate de practicar la cláusula ${kw} en tu consulta.`;
+        return en
+          ? `The result is close, but make sure to practice the ${kw} clause in your query.`
+          : `El resultado es parecido, pero asegúrate de practicar la cláusula ${kw} en tu consulta.`;
       }
     }
   }
@@ -53,6 +59,7 @@ function checkRequiredSyntax(userSql, task) {
 }
 
 function compareResultSets(userRes, expectedRes, task) {
+  const en = isEn();
   const uCols = userRes.columns || [];
   const eCols = expectedRes.columns || [];
   const uRows = userRes.values || [];
@@ -61,7 +68,9 @@ function compareResultSets(userRes, expectedRes, task) {
   if (uCols.length !== eCols.length) {
     return {
       passed: false,
-      feedback: `Tu consulta devuelve ${uCols.length} columna${uCols.length === 1 ? '' : 's'}, pero la tarea espera ${eCols.length}.`,
+      feedback: en
+        ? `Your query returns ${uCols.length} column${uCols.length === 1 ? '' : 's'}, but the task expects ${eCols.length}.`
+        : `Tu consulta devuelve ${uCols.length} columna${uCols.length === 1 ? '' : 's'}, pero la tarea espera ${eCols.length}.`,
     };
   }
 
@@ -77,12 +86,16 @@ function compareResultSets(userRes, expectedRes, task) {
       if (sameSet) {
         return {
           passed: false,
-          feedback: `Seleccionaste las columnas correctas, pero en orden distinto. Se espera: ${task.expectedCols.join(', ')}.`,
+          feedback: en
+            ? `You selected the right columns, but in a different order. Expected: ${task.expectedCols.join(', ')}.`
+            : `Seleccionaste las columnas correctas, pero en orden distinto. Se espera: ${task.expectedCols.join(', ')}.`,
         };
       }
       return {
         passed: false,
-        feedback: `Se esperan las columnas (${task.expectedCols.join(', ')}), pero devolviste (${uCols.join(', ')}).`,
+        feedback: en
+          ? `Expected columns (${task.expectedCols.join(', ')}), but got (${uCols.join(', ')}).`
+          : `Se esperan las columnas (${task.expectedCols.join(', ')}), pero devolviste (${uCols.join(', ')}).`,
       };
     }
   }
@@ -90,7 +103,9 @@ function compareResultSets(userRes, expectedRes, task) {
   if (uRows.length !== eRows.length) {
     return {
       passed: false,
-      feedback: `Tu consulta devolvió ${uRows.length} fila${uRows.length === 1 ? '' : 's'}, pero se esperan ${eRows.length}.`,
+      feedback: en
+        ? `Your query returned ${uRows.length} row${uRows.length === 1 ? '' : 's'}, but ${eRows.length} ${eRows.length === 1 ? 'is' : 'are'} expected.`
+        : `Tu consulta devolvió ${uRows.length} fila${uRows.length === 1 ? '' : 's'}, pero se esperan ${eRows.length}.`,
     };
   }
 
@@ -107,13 +122,16 @@ function compareResultSets(userRes, expectedRes, task) {
       if (sameData) {
         return {
           passed: false,
-          feedback: '¡Las filas coinciden, pero el orden no es el esperado! Revisa tu cláusula ORDER BY (ASC o DESC).',
+          feedback: en
+            ? 'The rows match, but the order is different! Check your ORDER BY clause (ASC or DESC).'
+            : '¡Las filas coinciden, pero el orden no es el esperado! Revisa tu cláusula ORDER BY (ASC o DESC).',
         };
       }
-      // Si se permiten columnas en distinto orden cuando ignoreAliases no basta, verificar si los valores difieren
       return {
         passed: false,
-        feedback: 'Los datos devueltos no coinciden exactamente con el resultado esperado. Revisa tus condiciones o columnas.',
+        feedback: en
+          ? 'The returned data does not match the expected result. Check your conditions or columns.'
+          : 'Los datos devueltos no coinciden exactamente con el resultado esperado. Revisa tus condiciones o columnas.',
       };
     }
   } else {
@@ -123,7 +141,9 @@ function compareResultSets(userRes, expectedRes, task) {
     if (!sameSet) {
       return {
         passed: false,
-        feedback: 'El número de filas y columnas coincide, pero los valores no son los esperados. Revisa los filtros o columnas seleccionadas.',
+        feedback: en
+          ? 'Row and column counts match, but the values differ. Check your filters or selected columns.'
+          : 'El número de filas y columnas coincide, pero los valores no son los esperados. Revisa los filtros o columnas seleccionadas.',
       };
     }
   }
@@ -134,7 +154,10 @@ function compareResultSets(userRes, expectedRes, task) {
     return { passed: false, feedback: syntaxWarn };
   }
 
-  return { passed: true, feedback: '¡Correcto! Consulta validada.' };
+  return {
+    passed: true,
+    feedback: en ? 'Correct! Query validated.' : '¡Correcto! Consulta validada.',
+  };
 }
 
 /**
@@ -159,7 +182,9 @@ export function evaluateSelectLesson(db, userSql, tasks, activeTaskId) {
   if (/^\s*(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|ATTACH|DETACH)\b/i.test(stripSqlComments(trimmed))) {
     return {
       ok: false,
-      error: 'En esta lección solo se permiten consultas SELECT de lectura. Usa las Lecciones 13–18 o la Consola Libre para modificar datos.',
+      error: isEn()
+        ? 'Only read-only SELECT queries are allowed in this lesson. Use Lessons 13–18 or the Free SQL Console to modify data.'
+        : 'En esta lección solo se permiten consultas SELECT de lectura. Usa las Lecciones 13–18 o la Consola Libre para modificar datos.',
       columns: [],
       values: [],
       elapsedMs: 0,
@@ -231,7 +256,14 @@ export function evaluateSelectLesson(db, userSql, tasks, activeTaskId) {
 export async function evaluateDmlTask(snapshot, userSql, task) {
   const trimmed = userSql.trim();
   if (!trimmed) {
-    return { ok: false, error: 'Escribe una sentencia SQL antes de ejecutar.', columns: [], values: [], passed: false, feedback: '' };
+    return {
+      ok: false,
+      error: isEn() ? 'Write a SQL statement before running.' : 'Escribe una sentencia SQL antes de ejecutar.',
+      columns: [],
+      values: [],
+      passed: false,
+      feedback: '',
+    };
   }
 
   const sandboxDb = await cloneDatabase(snapshot);
@@ -283,7 +315,16 @@ export async function evaluateDmlTask(snapshot, userSql, task) {
  */
 export function runPlaygroundQuery(playgroundDb, sql) {
   const trimmed = sql.trim();
-  if (!trimmed) return { ok: false, error: 'Escribe una consulta SQL.', columns: [], values: [], elapsedMs: 0, message: '' };
+  if (!trimmed) {
+    return {
+      ok: false,
+      error: isEn() ? 'Write a SQL query.' : 'Escribe una consulta SQL.',
+      columns: [],
+      values: [],
+      elapsedMs: 0,
+      message: '',
+    };
+  }
 
   const t0 = performance.now();
   try {
@@ -297,7 +338,9 @@ export function runPlaygroundQuery(playgroundDb, sql) {
         columns: [],
         values: [],
         elapsedMs,
-        message: `Sentencia ejecutada correctamente (${changes} fila${changes === 1 ? '' : 's'} afectada${changes === 1 ? '' : 's'}).`,
+        message: isEn()
+          ? `Statement executed successfully (${changes} row${changes === 1 ? '' : 's'} affected).`
+          : `Sentencia ejecutada correctamente (${changes} fila${changes === 1 ? '' : 's'} afectada${changes === 1 ? '' : 's'}).`,
       };
     }
     const last = res[res.length - 1];
